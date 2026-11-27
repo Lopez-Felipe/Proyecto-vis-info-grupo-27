@@ -130,6 +130,31 @@ let arduino2Port = null;
 let arduino2Writer = null;
 let arduino2UltimoComando = '';
 
+const btnConectarArduino1 = document.getElementById('btn-conectar-arduino-1');
+const btnConectarArduino2 = document.getElementById('btn-conectar-arduino-2');
+
+if (btnConectarArduino1) {
+  btnConectarArduino1.addEventListener('click', async () => {
+    await conectarArduino1();
+    if (arduino1Writer) {
+      btnConectarArduino1.textContent = '✓ Arduino 1 Conectado';
+      btnConectarArduino1.style.background = '#10b981';
+      btnConectarArduino1.style.color = '#ffffff';
+    }
+  });
+}
+
+if (btnConectarArduino2) {
+  btnConectarArduino2.addEventListener('click', async () => {
+    await conectarArduino2();
+    if (arduino2Writer) {
+      btnConectarArduino2.textContent = '✓ Arduino 2 Conectado';
+      btnConectarArduino2.style.background = '#06b6d4';
+      btnConectarArduino2.style.color = '#ffffff';
+    }
+  });
+}
+
 // Conexión limpia y directa de Arduino 1 (Sin alerts bloqueantes)
 async function conectarArduino1() {
   if (!("serial" in navigator) || arduino1Writer) return;
@@ -1286,9 +1311,6 @@ function activarModoComparacionDual() {
     chartAnimationId = null;
   }
   stopSonification();
-
-  // En la 3ra pantalla conectamos los 2 Arduinos secuencialmente: primero Arduino 1, luego Arduino 2
-  conectarAmbosArduinosSecuencial();
 }
 
 async function conectarAmbosArduinosSecuencial() {
