@@ -45,8 +45,8 @@
         <div class="panel-header-left">
           <div class="header-badges-row">
             <span class="badge">Visualización de Información</span>
-            <button id="btn-conectar-arduino" class="btn-mobile-sync" style="border-color: #10b981; color: #10b981;" title="Conectar Arduino para rotación de turbina">
-              <span>🔌</span> Conectar Turbina Arduino
+            <button id="btn-toggle-carrera-dual" class="btn-mobile-sync" style="border-color: #06b6d4; color: #38bdf8;" title="Abrir modo Carrera Dual entre 2 países">
+              <span>⚔️</span> Modo Carrera Dual (2 Países)
             </button>
           </div>
           <h1>La Carrera de la Descarbonización</h1>
@@ -65,7 +65,7 @@
       <!-- Nueva Vista: Modo Comparación Celular Tangible (2 Ranuras de Países) -->
       <div id="view-dual-compare" class="panel-view" style="display: none;">
         <div class="compare-slots-header">
-          <div class="compare-slot-box" id="pc-slot-1">
+          <div class="compare-slot-box" id="pc-slot-1" style="cursor: pointer;" title="Haz clic para seleccionar País 1 en el mapa">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
               <span class="slot-badge">PAÍS 1 (TURBINA 1)</span>
               <button id="btn-conectar-arduino-1" style="background: rgba(16, 185, 129, 0.15); border: 1px solid #10b981; color: #10b981; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; cursor: pointer;">🔌 Conectar Arduino 1</button>
@@ -73,15 +73,15 @@
             <div class="slot-content">
               <span class="slot-flag" id="pc-flag-1">📍</span>
               <div class="slot-text">
-                <h3 id="pc-name-1">Esperando País 1...</h3>
-                <span class="slot-sub" id="pc-zone-1">Escanea un país en las tarjetas ArUco</span>
+                <h3 id="pc-name-1">Seleccionar País 1 en mapa...</h3>
+                <span class="slot-sub" id="pc-zone-1">Haz clic aquí o en el globo</span>
               </div>
             </div>
           </div>
 
           <div class="compare-vs-divider">VS</div>
 
-          <div class="compare-slot-box" id="pc-slot-2">
+          <div class="compare-slot-box" id="pc-slot-2" style="cursor: pointer;" title="Haz clic para seleccionar País 2 en el mapa">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
               <span class="slot-badge">PAÍS 2 (TURBINA 2)</span>
               <button id="btn-conectar-arduino-2" style="background: rgba(6, 182, 212, 0.15); border: 1px solid #06b6d4; color: #38bdf8; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; cursor: pointer;">🔌 Conectar Arduino 2</button>
@@ -89,8 +89,8 @@
             <div class="slot-content">
               <span class="slot-flag" id="pc-flag-2">📍</span>
               <div class="slot-text">
-                <h3 id="pc-name-2">Esperando País 2...</h3>
-                <span class="slot-sub" id="pc-zone-2">Escanea un país en las tarjetas ArUco</span>
+                <h3 id="pc-name-2">Seleccionar País 2 en mapa...</h3>
+                <span class="slot-sub" id="pc-zone-2">Haz clic aquí o en el globo</span>
               </div>
             </div>
           </div>

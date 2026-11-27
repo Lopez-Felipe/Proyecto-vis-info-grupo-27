@@ -130,15 +130,30 @@ let arduino2Port = null;
 let arduino2Writer = null;
 let arduino2UltimoComando = '';
 
-const btnConectarArduinoHeader = document.getElementById('btn-conectar-arduino');
-if (btnConectarArduinoHeader) {
-  btnConectarArduinoHeader.addEventListener('click', async () => {
-    await conectarArduino1();
-    if (arduino1Writer) {
-      btnConectarArduinoHeader.innerHTML = '<span>✓</span> Turbina Conectada';
-      btnConectarArduinoHeader.style.background = '#10b981';
-      btnConectarArduinoHeader.style.color = '#ffffff';
-    }
+let ranuraSeleccionActiva = 1; // 1 = País 1, 2 = País 2
+
+const btnToggleCarreraDual = document.getElementById('btn-toggle-carrera-dual');
+if (btnToggleCarreraDual) {
+  btnToggleCarreraDual.addEventListener('click', () => {
+    activarModoComparacionDual();
+  });
+}
+
+if (pcSlot1) {
+  pcSlot1.addEventListener('click', (e) => {
+    if (e.target.id === 'btn-conectar-arduino-1') return;
+    ranuraSeleccionActiva = 1;
+    pcSlot1.style.borderColor = '#10b981';
+    pcSlot2.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+  });
+}
+
+if (pcSlot2) {
+  pcSlot2.addEventListener('click', (e) => {
+    if (e.target.id === 'btn-conectar-arduino-2') return;
+    ranuraSeleccionActiva = 2;
+    pcSlot2.style.borderColor = '#06b6d4';
+    pcSlot1.style.borderColor = 'rgba(255, 255, 255, 0.1)';
   });
 }
 
@@ -641,6 +656,23 @@ async function renderMap() {
       .on('click', function (event, d) {
         const countryName = normalizarNombre(d.properties.name);
         if (!PAISES_PRINCIPALES.includes(countryName)) return;
+
+        // Si estamos en modo comparación dual (V3):
+        if (viewDualCompare && viewDualCompare.style.display !== 'none') {
+          if (ranuraSeleccionActiva === 1) {
+            compareCountry1 = countryName;
+            actualizarSlotUI(1, countryName);
+            ranuraSeleccionActiva = 2; // Pasar automáticamente a esperar el País 2
+            pcSlot2.style.borderColor = '#06b6d4';
+            pcSlot1.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+          } else {
+            compareCountry2 = countryName;
+            actualizarSlotUI(2, countryName);
+          }
+          verificarListosParaComparar();
+          return;
+        }
+
         selectCountry(countryName, this);
       });
   } catch (error) {
