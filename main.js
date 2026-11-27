@@ -130,6 +130,18 @@ let arduino2Port = null;
 let arduino2Writer = null;
 let arduino2UltimoComando = '';
 
+const btnConectarArduinoHeader = document.getElementById('btn-conectar-arduino');
+if (btnConectarArduinoHeader) {
+  btnConectarArduinoHeader.addEventListener('click', async () => {
+    await conectarArduino1();
+    if (arduino1Writer) {
+      btnConectarArduinoHeader.innerHTML = '<span>✓</span> Turbina Conectada';
+      btnConectarArduinoHeader.style.background = '#10b981';
+      btnConectarArduinoHeader.style.color = '#ffffff';
+    }
+  });
+}
+
 const btnConectarArduino1 = document.getElementById('btn-conectar-arduino-1');
 const btnConectarArduino2 = document.getElementById('btn-conectar-arduino-2');
 
