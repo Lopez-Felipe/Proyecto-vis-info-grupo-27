@@ -11,7 +11,11 @@
   
   <!-- PeerJS -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <!-- js-aruco2 -->
+  
+  <!-- Protobject Framework Oficial del curso InfoVis PUC -->
+  <script src="https://app.protobject.com/framework/p.js"></script>
+  
+  <!-- Librería ArUco con soporte Multi-Diccionario (Original ArUco, 4x4, 5x5) -->
   <script src="https://cdn.jsdelivr.net/npm/js-aruco2@1.0.3/dist/aruco.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/js-aruco2@1.0.3/dist/cv.min.js"></script>
 
@@ -419,14 +423,14 @@
       statusText.textContent = "Modo Local";
     }
 
-    // Iniciar cámara
+    // Iniciar cámara con alta definición para enfocar bien el ArUco
     async function iniciarCamara() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: "environment" },
-            width: { ideal: 640 },
-            height: { ideal: 480 }
+            width: { ideal: 1280, min: 640 },
+            height: { ideal: 720, min: 480 }
           },
           audio: false
         });
@@ -442,12 +446,12 @@
     }
 
     function ajustarCanvas() {
-      const w = video.videoWidth || 640;
-      const h = video.videoHeight || 480;
+      const w = video.videoWidth || 1280;
+      const h = video.videoHeight || 720;
       overlay.width = w;
       overlay.height = h;
-      proc.width = Math.min(w, 480);
-      proc.height = Math.round(proc.width * (h / w));
+      proc.width = w;
+      proc.height = h;
     }
 
     // Resolución precisa según la lámina
