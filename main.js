@@ -130,45 +130,40 @@ let arduino2Port = null;
 let arduino2Writer = null;
 let arduino2UltimoComando = '';
 
-// Conexión individual de Arduino 1 (Turbina 1 - ArUco #0)
+// Conexión limpia y directa de Arduino 1 (Sin alerts bloqueantes)
 async function conectarArduino1() {
   if (!("serial" in navigator) || arduino1Writer) return;
   try {
-    alert("⚡ Tarjeta ArUco #0 detectada: Selecciona el puerto USB de ARDUINO 1 (Turbina 1)");
     arduino1Port = await navigator.serial.requestPort();
     await arduino1Port.open({ baudRate: 9600 });
     const textEncoder1 = new TextEncoderStream();
     textEncoder1.readable.pipeTo(arduino1Port.writable);
     arduino1Writer = textEncoder1.writable.getWriter();
-    console.log("✓ Arduino 1 (Turbina 1) conectado con éxito");
+    console.log("✓ Arduino 1 (Turbina 1 - ArUco #0) conectado");
     await enviarComandoArduino1('STOP');
   } catch (err) {
-    console.warn("Arduino 1 no conectado:", err);
+    console.warn("Arduino 1 no seleccionado:", err);
   }
 }
 
-// Conexión individual de Arduino 2 (Turbina 2 - ArUco #1)
+// Conexión limpia y directa de Arduino 2 (Sin alerts bloqueantes)
 async function conectarArduino2() {
   if (!("serial" in navigator) || arduino2Writer) return;
   try {
-    alert("⚡ Tarjeta ArUco #1 detectada: Selecciona el puerto USB de ARDUINO 2 (Turbina 2)");
     arduino2Port = await navigator.serial.requestPort();
     await arduino2Port.open({ baudRate: 9600 });
     const textEncoder2 = new TextEncoderStream();
     textEncoder2.readable.pipeTo(arduino2Port.writable);
     arduino2Writer = textEncoder2.writable.getWriter();
-    console.log("✓ Arduino 2 (Turbina 2) conectado con éxito");
+    console.log("✓ Arduino 2 (Turbina 2 - ArUco #1) conectado");
     await enviarComandoArduino2('STOP');
   } catch (err) {
-    console.warn("Arduino 2 no conectado:", err);
+    console.warn("Arduino 2 no seleccionado:", err);
   }
 }
 
 async function conectarArduinoAutomatico() {
-  if (!("serial" in navigator)) {
-    console.warn("Navegador no soporta Web Serial API");
-    return;
-  }
+  if (!("serial" in navigator)) return;
   if (!arduino1Writer) await conectarArduino1();
   if (!arduino2Writer) await conectarArduino2();
 }
@@ -1277,6 +1272,8 @@ if (btnCloseQrModal) {
 }
 
 function activarModoComparacionDual() {
+  if (mobileQrModal) mobileQrModal.style.display = 'none';
+
   viewIntro.classList.remove('active');
   viewCountrySelected.classList.remove('active');
   viewDualCompare.style.display = 'block';
@@ -1290,19 +1287,24 @@ function activarModoComparacionDual() {
   }
   stopSonification();
 
-  // Conectar ambos Arduinos de inmediato al entrar a la comparativa dual
+  // En la 3ra pantalla conectamos los 2 Arduinos secuencialmente: primero Arduino 1, luego Arduino 2
   conectarAmbosArduinosSecuencial();
 }
 
 async function conectarAmbosArduinosSecuencial() {
   if (!("serial" in navigator)) return;
+  
+  // 1. Selector nativo del navegador para Arduino 1 (se asigna a ID 0)
   if (!arduino1Writer) {
     await conectarArduino1();
   }
+  
+  // 2. Selector nativo del navegador para Arduino 2 (se asigna a ID 1)
   if (!arduino2Writer) {
     await conectarArduino2();
   }
-  // Notificar al celular que ambos Arduinos ya están listos para comenzar escaneo
+
+  // Notificar al celular que ambos Arduinos ya están enlazados
   if (peerConnection && peerConnection.open) {
     peerConnection.send({ type: 'ARDUINOS_READY' });
   }
