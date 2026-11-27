@@ -269,98 +269,55 @@
     const nameT2 = document.getElementById('name-t2');
     const zoneT2 = document.getElementById('zone-t2');
 
-    // IDs de ArUco para cada turbina física (generados en chev.me/arucogen)
-    const ID_TURBINA_1 = 0;
-    const ID_TURBINA_2 = 1;
+    // IDs de ArUco de cada Lámina y Turbina
+    const ID_TURBINA_1 = 0;  // Tarjeta ArUco #0 -> Controla Turbina 1
+    const ID_TURBINA_2 = 1;  // Tarjeta ArUco #1 -> Controla Turbina 2
 
-    let detector = null;
-    try {
-      detector = new AR.Detector();
-    } catch(e) {
-      console.warn("Fallo inicializando AR.Detector:", e);
-    }
+    const ID_ZONA_NORTH = 10;   // ArUco esquina Lámina Norteamérica
+    const ID_ZONA_CENTRAL = 20; // ArUco esquina Lámina Centroamérica
+    const ID_ZONA_SOUTH = 30;   // ArUco esquina Lámina Sudamérica
 
-    let peer = null;
-    let conn = null;
+    let laminaActiva = "CENTRAL"; // Por defecto o detectada automáticamente
 
-    let pais1Actual = null;
-    let pais2Actual = null;
-
-    // 1. Conexión PeerJS con la pantalla del computador
-    if (hostPeerId) {
-      peer = new Peer();
-      peer.on('open', (myId) => {
-        conn = peer.connect(hostPeerId);
-        conn.on('open', () => {
-          statusDot.classList.add('connected');
-          statusText.textContent = "Conectado al PC";
-          mostrarToast("✓ Enlazado con la pantalla central");
-        });
-        conn.on('close', () => {
-          statusDot.classList.remove('connected');
-          statusText.textContent = "Desconectado";
-        });
-      });
-    } else {
-      statusText.textContent = "Modo Local Autónomo";
-    }
-
-    // 2. Iniciar Cámara Web
-    async function iniciarCamara() {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: "environment" },
-            width: { ideal: 640 },
-            height: { ideal: 480 }
-          },
-          audio: false
-        });
-        video.srcObject = stream;
-        video.onloadedmetadata = () => {
-          video.play();
-          ajustarCanvas();
-          requestAnimationFrame(procesarFrame);
-        };
-      } catch (err) {
-        alert("Error de cámara: " + err.message + "\nSi estás en HTTP, usa un túnel HTTPS o habilita la IP en flags.");
-      }
-    }
-
-    function ajustarCanvas() {
-      const w = video.videoWidth || 640;
-      const h = video.videoHeight || 480;
-      overlay.width = w;
-      overlay.height = h;
-      proc.width = Math.min(w, 480);
-      proc.height = Math.round(proc.width * (h / w));
-    }
-
-    // 3. Mapeo de Posición Cenital sobre la Base A2 de América
-    // Relativo a la orientación del pliego A2:
-    // Norteamérica (arriba), Centroamérica (medio), Sudamérica (abajo)
-    function resolverPaisPorPosicion(relX, relY) {
-      if (relY < 0.38) {
-        // Franja Norte
-        if (relX < 0.45) return { key: 'United States', name: 'Estados Unidos', zone: 'Norteamérica' };
-        if (relX < 0.85) return { key: 'Canada', name: 'Canadá', zone: 'Norteamérica' };
+    // Resolución precisa de países según la escala que configuraste (400, 2200, 800)
+    function resolverPaisEnLamina(relX, relY, lamina) {
+      if (lamina === "NORTH") {
+        // Con scale(400) centrado en [-100, 48]
+        if (relY < 0.40) return { key: 'Canada', name: 'Canadá', zone: 'Norteamérica' };
+        if (relY < 0.72) return { key: 'United States', name: 'Estados Unidos', zone: 'Norteamérica' };
         return { key: 'Mexico', name: 'México', zone: 'Norteamérica' };
-      } else if (relY < 0.62) {
-        // Franja Centro
-        if (relX < 0.40) return { key: 'Costa Rica', name: 'Costa Rica', zone: 'Centroamérica & Caribe' };
-        if (relX < 0.70) return { key: 'Panama', name: 'Panamá', zone: 'Centroamérica & Caribe' };
+      } else if (lamina === "CENTRAL") {
+        // Con scale(2200) centrado en [-80, 13] (Centroamérica ocupa de izquierda a derecha)
+        if (relX < 0.28) return { key: 'Guatemala', name: 'Guatemala', zone: 'Centroamérica & Caribe' };
+        if (relX < 0.45) {
+          return relY < 0.48 
+            ? { key: 'Honduras', name: 'Honduras', zone: 'Centroamérica & Caribe' }
+            : { key: 'Nicaragua', name: 'Nicaragua', zone: 'Centroamérica & Caribe' };
+        }
+        if (relX < 0.65) return { key: 'Costa Rica', name: 'Costa Rica', zone: 'Centroamérica & Caribe' };
+        if (relX < 0.82) return { key: 'Panama', name: 'Panamá', zone: 'Centroamérica & Caribe' };
         return { key: 'Dominican Republic', name: 'Rep. Dominicana', zone: 'Centroamérica & Caribe' };
       } else {
-        // Franja Sur
-        if (relX < 0.45) {
-          return relY > 0.82 
-            ? { key: 'Chile', name: 'Chile', zone: 'Sudamérica' }
-            : { key: 'Peru', name: 'Perú', zone: 'Sudamérica' };
-        } else {
-          return relY < 0.80
-            ? { key: 'Brazil', name: 'Brasil', zone: 'Sudamérica' }
-            : { key: 'Argentina', name: 'Argentina', zone: 'Sudamérica' };
+        // Con scale(800) centrado en [-60, -26] (Sudamérica)
+        if (relY < 0.28) {
+          return relX < 0.48 
+            ? { key: 'Colombia', name: 'Colombia', zone: 'Sudamérica' }
+            : { key: 'Venezuela', name: 'Venezuela', zone: 'Sudamérica' };
         }
+        if (relY < 0.52) {
+          if (relX < 0.32) return { key: 'Ecuador', name: 'Ecuador', zone: 'Sudamérica' };
+          if (relX < 0.50) return { key: 'Peru', name: 'Perú', zone: 'Sudamérica' };
+          return { key: 'Brazil', name: 'Brasil', zone: 'Sudamérica' };
+        }
+        if (relY < 0.72) {
+          if (relX < 0.42) return { key: 'Bolivia', name: 'Bolivia', zone: 'Sudamérica' };
+          if (relX < 0.62) return { key: 'Paraguay', name: 'Paraguay', zone: 'Sudamérica' };
+          return { key: 'Brazil', name: 'Brasil', zone: 'Sudamérica' };
+        }
+        // Cono Sur (Sur profundo)
+        if (relX < 0.38) return { key: 'Chile', name: 'Chile', zone: 'Sudamérica' };
+        if (relX > 0.62) return { key: 'Uruguay', name: 'Uruguay', zone: 'Sudamérica' };
+        return { key: 'Argentina', name: 'Argentina', zone: 'Sudamérica' };
       }
     }
 
@@ -389,7 +346,16 @@
         let t1Visto = false;
         let t2Visto = false;
 
+        // 1. Detectar si la cámara ve el marcador de zona de la lámina
+        markers.forEach(m => {
+          if (m.id === ID_ZONA_NORTH) laminaActiva = "NORTH";
+          else if (m.id === ID_ZONA_CENTRAL) laminaActiva = "CENTRAL";
+          else if (m.id === ID_ZONA_SOUTH) laminaActiva = "SOUTH";
+        });
+
         markers.forEach(marker => {
+          if (marker.id === ID_ZONA_NORTH || marker.id === ID_ZONA_CENTRAL || marker.id === ID_ZONA_SOUTH) return;
+
           let cx = 0, cy = 0;
           for (let i = 0; i < 4; i++) {
             cx += marker.corners[i].x;
@@ -400,7 +366,7 @@
 
           const relX = cx / ow;
           const relY = cy / oh;
-          const paisDetectado = resolverPaisPorPosicion(relX, relY);
+          const paisDetectado = resolverPaisEnLamina(relX, relY, laminaActiva);
 
           // Contorno ArUco
           overlayCtx.beginPath();

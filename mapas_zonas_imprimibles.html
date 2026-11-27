@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mapas Geográficos por Zonas (Imprimibles) - Proyecto InfoVis Grupo 27</title>
+  <!-- Tipografía moderna -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=JetBrains+Mono:wght@700&display=swap"
+    rel="stylesheet">
+  <!-- D3 y TopoJSON para dibujar las siluetas geográficas oficiales -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 20px;
+    }
+
+    .no-print-bar {
+      max-width: 1000px;
+      margin: 0 auto 20px auto;
+      background: #0f172a;
+      color: white;
+      padding: 16px 24px;
+      border-radius: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    }
+
+    .no-print-bar h1 {
+      font-size: 1.1rem;
+      font-weight: 800;
+    }
+
+    .no-print-bar p {
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+
+    .btn-print {
+      background: #0284c7;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    /* Cada lámina ocupa una hoja completa (A4 / Carta o A3) */
+    .sheet-page {
+      width: 100%;
+      max-width: 1000px;
+      height: 700px;
+      background: white;
+      margin: 0 auto 40px auto;
+      border-radius: 12px;
+      padding: 24px;
+      border: 2px solid #cbd5e1;
+      position: relative;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      page-break-after: always;
+    }
+
+    .sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+    }
+
+    .sheet-title-group h2 {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .sheet-title-group p {
+      font-size: 0.85rem;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    /* Marcador ArUco de la lámina (para que la cámara reconozca la zona de inmediato) */
+    .corner-aruco {
+      width: 90px;
+      height: 90px;
+      border: 3px solid #000;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .aruco-label {
+      position: absolute;
+      bottom: -18px;
+      font-size: 0.65rem;
+      font-weight: 800;
+      font-family: 'JetBrains Mono', monospace;
+      color: #0f172a;
+    }
+
+    /* Contenedor del Mapa Geográfico D3 */
+    .map-canvas-container {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    svg.geo-svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Estilos de los países */
+    .country-poly {
+      fill: #e2e8f0;
+      stroke: #64748b;
+      stroke-width: 1.2;
+      transition: all 0.2s;
+    }
+
+    .country-poly.active-target {
+      fill: #bae6fd;
+      stroke: #0284c7;
+      stroke-width: 2;
+    }
+
+    .country-label-group text {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 800;
+      fill: #0f172a;
+      paint-order: stroke;
+      stroke: #ffffff;
+      stroke-width: 3px;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      text-anchor: middle;
+    }
+
+    .country-target-circle {
+      fill: rgba(2, 132, 199, 0.15);
+      stroke: #0284c7;
+      stroke-width: 2;
+      stroke-dasharray: 4 3;
+    }
+
+    /* Marcadores de calibración en las otras 3 esquinas */
+    .calib-marker {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border: 2px solid #000;
+    }
+
+    .calib-tl {
+      top: 12px;
+      left: 12px;
+      border-right: none;
+      border-bottom: none;
+    }
+
+    .calib-tr {
+      top: 12px;
+      right: 12px;
+      border-left: none;
+      border-bottom: none;
+    }
+
+    .calib-bl {
+      bottom: 12px;
+      left: 12px;
+      border-right: none;
+      border-top: none;
+    }
+
+    .calib-br {
+      bottom: 12px;
+      right: 12px;
+      border-left: none;
+      border-top: none;
+    }
+
+    @media print {
+      body {
+        background: white;
+        padding: 0;
+      }
+
+      .no-print-bar {
+        display: none;
+      }
+
+      .sheet-page {
+        margin: 0;
+        width: 100vw;
+        height: 100vh;
+        border: none;
+        box-shadow: none;
+        page-break-after: always;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="no-print-bar">
+    <div>
+      <h1>🗺️ Láminas Geográficas de Interacción (3 Zonas de América)</h1>
+      <p>Imprime estas láminas para apoyar las tarjetas ArUco sobre cada país geográfico</p>
+    </div>
+    <button class="btn-print" onclick="window.print()">🖨️ Imprimir Láminas</button>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- LÁMINA 1: NORTEAMÉRICA (Canadá, Estados Unidos, México)                   -->
+  <!-- ========================================================================= -->
+  <div class="sheet-page" id="sheet-north">
+    <div class="calib-marker calib-tl"></div>
+    <div class="calib-marker calib-bl"></div>
+    <div class="calib-marker calib-br"></div>
+
+    <div class="sheet-header">
+      <div class="sheet-title-group">
+        <h2 style="color: #ea580c;">LÁMINA 1: NORTEAMÉRICA</h2>
+        <p>Canadá • Estados Unidos • México (Apoya aquí la Tarjeta ArUco #0 o #1)</p>
+      </div>
+      <!-- ArUco Zona 10 generado en SVG fiel -->
+      <div class="corner-aruco" title="ArUco Zona Norte ID 10">
+        <svg viewBox="0 0 7 7" width="80" height="80">
+          <rect width="7" height="7" fill="black" />
+          <!-- Matriz ArUco ID 10 (Original) -->
+          <rect x="1" y="1" width="1" height="1" fill="black" />
+          <rect x="2" y="1" width="1" height="1" fill="white" />
+          <rect x="3" y="1" width="1" height="1" fill="white" />
+          <rect x="4" y="1" width="1" height="1" fill="black" />
+          <rect x="5" y="1" width="1" height="1" fill="black" />
+
+          <rect x="1" y="2" width="1" height="1" fill="white" />
+          <rect x="2" y="2" width="1" height="1" fill="black" />
+          <rect x="3" y="2" width="1" height="1" fill="white" />
+          <rect x="4" y="2" width="1" height="1" fill="black" />
+          <rect x="5" y="2" width="1" height="1" fill="white" />
+
+          <rect x="1" y="3" width="1" height="1" fill="white" />
+          <rect x="2" y="3" width="1" height="1" fill="white" />
+          <rect x="3" y="3" width="1" height="1" fill="black" />
+          <rect x="4" y="3" width="1" height="1" fill="white" />
+          <rect x="5" y="3" width="1" height="1" fill="white" />
+
+          <rect x="1" y="4" width="1" height="1" fill="black" />
+          <rect x="2" y="4" width="1" height="1" fill="white" />
+          <rect x="3" y="4" width="1" height="1" fill="black" />
+          <rect x="4" y="4" width="1" height="1" fill="white" />
+          <rect x="5" y="4" width="1" height="1" fill="black" />
+
+          <rect x="1" y="5" width="1" height="1" fill="black" />
+          <rect x="2" y="5" width="1" height="1" fill="black" />
+          <rect x="3" y="5" width="1" height="1" fill="white" />
+          <rect x="4" y="5" width="1" height="1" fill="black" />
+          <rect x="5" y="5" width="1" height="1" fill="white" />
+        </svg>
+        <span class="aruco-label">ZONA #10</span>
+      </div>
+    </div>
+    <div class="map-canvas-container" id="container-north"></div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- LÁMINA 2: CENTROAMÉRICA & CARIBE (Escala 1:1 Ampliada para países chicos) -->
+  <!-- ========================================================================= -->
+  <div class="sheet-page" id="sheet-central">
+    <div class="calib-marker calib-tl"></div>
+    <div class="calib-marker calib-bl"></div>
+    <div class="calib-marker calib-br"></div>
+
+    <div class="sheet-header">
+      <div class="sheet-title-group">
+        <h2 style="color: #059669;">LÁMINA 2: CENTROAMÉRICA & CARIBE (AMPLIADO 1:1)</h2>
+        <p>Costa Rica • Panamá • Nicaragua • Honduras • Guatemala • Rep. Dominicana</p>
+      </div>
+      <!-- ArUco Zona 20 -->
+      <div class="corner-aruco" title="ArUco Zona Centro ID 20">
+        <svg viewBox="0 0 7 7" width="80" height="80">
+          <rect width="7" height="7" fill="black" />
+          <!-- Matriz ArUco ID 20 (Original) -->
+          <rect x="1" y="1" width="1" height="1" fill="white" />
+          <rect x="2" y="1" width="1" height="1" fill="black" />
+          <rect x="3" y="1" width="1" height="1" fill="white" />
+          <rect x="4" y="1" width="1" height="1" fill="black" />
+          <rect x="5" y="1" width="1" height="1" fill="black" />
+
+          <rect x="1" y="2" width="1" height="1" fill="black" />
+          <rect x="2" y="2" width="1" height="1" fill="white" />
+          <rect x="3" y="2" width="1" height="1" fill="black" />
+          <rect x="4" y="2" width="1" height="1" fill="white" />
+          <rect x="5" y="2" width="1" height="1" fill="black" />
+
+          <rect x="1" y="3" width="1" height="1" fill="white" />
+          <rect x="2" y="3" width="1" height="1" fill="black" />
+          <rect x="3" y="3" width="1" height="1" fill="white" />
+          <rect x="4" y="3" width="1" height="1" fill="black" />
+          <rect x="5" y="3" width="1" height="1" fill="white" />
+
+          <rect x="1" y="4" width="1" height="1" fill="white" />
+          <rect x="2" y="4" width="1" height="1" fill="white" />
+          <rect x="3" y="4" width="1" height="1" fill="black" />
+          <rect x="4" y="4" width="1" height="1" fill="black" />
+          <rect x="5" y="4" width="1" height="1" fill="white" />
+
+          <rect x="1" y="5" width="1" height="1" fill="black" />
+          <rect x="2" y="5" width="1" height="1" fill="white" />
+          <rect x="3" y="5" width="1" height="1" fill="black" />
+          <rect x="4" y="5" width="1" height="1" fill="white" />
+          <rect x="5" y="5" width="1" height="1" fill="black" />
+        </svg>
+        <span class="aruco-label">ZONA #20</span>
+      </div>
+    </div>
+    <div class="map-canvas-container" id="container-central"></div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- LÁMINA 3: SUDAMÉRICA (Escala 1:1 Completa)                                -->
+  <!-- ========================================================================= -->
+  <div class="sheet-page" id="sheet-south">
+    <div class="calib-marker calib-tl"></div>
+    <div class="calib-marker calib-bl"></div>
+    <div class="calib-marker calib-br"></div>
+
+    <div class="sheet-header">
+      <div class="sheet-title-group">
+        <h2 style="color: #0284c7;">LÁMINA 3: SUDAMÉRICA</h2>
+        <p>Chile • Brasil • Argentina • Colombia • Perú • Venezuela • Uruguay • Bolivia • Paraguay • Ecuador</p>
+      </div>
+      <!-- ArUco Zona 30 -->
+      <div class="corner-aruco" title="ArUco Zona Sur ID 30">
+        <svg viewBox="0 0 7 7" width="80" height="80">
+          <rect width="7" height="7" fill="black" />
+          <!-- Matriz ArUco ID 30 (Original) -->
+          <rect x="1" y="1" width="1" height="1" fill="black" />
+          <rect x="2" y="1" width="1" height="1" fill="black" />
+          <rect x="3" y="1" width="1" height="1" fill="white" />
+          <rect x="4" y="1" width="1" height="1" fill="white" />
+          <rect x="5" y="1" width="1" height="1" fill="black" />
+
+          <rect x="1" y="2" width="1" height="1" fill="white" />
+          <rect x="2" y="2" width="1" height="1" fill="black" />
+          <rect x="3" y="2" width="1" height="1" fill="white" />
+          <rect x="4" y="2" width="1" height="1" fill="black" />
+          <rect x="5" y="2" width="1" height="1" fill="white" />
+
+          <rect x="1" y="3" width="1" height="1" fill="white" />
+          <rect x="2" y="3" width="1" height="1" fill="white" />
+          <rect x="3" y="3" width="1" height="1" fill="black" />
+          <rect x="4" y="3" width="1" height="1" fill="white" />
+          <rect x="5" y="3" width="1" height="1" fill="black" />
+
+          <rect x="1" y="4" width="1" height="1" fill="black" />
+          <rect x="2" y="4" width="1" height="1" fill="white" />
+          <rect x="3" y="4" width="1" height="1" fill="black" />
+          <rect x="4" y="4" width="1" height="1" fill="black" />
+          <rect x="5" y="4" width="1" height="1" fill="white" />
+
+          <rect x="1" y="5" width="1" height="1" fill="white" />
+          <rect x="2" y="5" width="1" height="1" fill="black" />
+          <rect x="3" y="5" width="1" height="1" fill="white" />
+          <rect x="4" y="5" width="1" height="1" fill="white" />
+          <rect x="5" y="5" width="1" height="1" fill="black" />
+        </svg>
+        <span class="aruco-label">ZONA #30</span>
+      </div>
+    </div>
+    <div class="map-canvas-container" id="container-south"></div>
+  </div>
+
+  <script>
+    const PAISES_NORTH = ["Canada", "United States", "Mexico"];
+    const PAISES_CENTRAL = ["Costa Rica", "Panama", "Nicaragua", "Honduras", "Guatemala", "Dominican Republic"];
+    const PAISES_SOUTH = ["Chile", "Brazil", "Argentina", "Colombia", "Peru", "Venezuela", "Ecuador", "Bolivia", "Uruguay", "Paraguay"];
+
+    const NOMBRES_ESP = {
+      "Canada": "Canadá",
+      "United States": "Estados Unidos",
+      "Mexico": "México",
+      "Costa Rica": "Costa Rica",
+      "Panama": "Panamá",
+      "Nicaragua": "Nicaragua",
+      "Honduras": "Honduras",
+      "Guatemala": "Guatemala",
+      "Dominican Republic": "Rep. Dominicana",
+      "Chile": "Chile",
+      "Brazil": "Brasil",
+      "Argentina": "Argentina",
+      "Colombia": "Colombia",
+      "Peru": "Perú",
+      "Venezuela": "Venezuela",
+      "Ecuador": "Ecuador",
+      "Bolivia": "Bolivia",
+      "Uruguay": "Uruguay",
+      "Paraguay": "Paraguay"
+    };
+
+    async function cargarYRenderizarMapas() {
+      const res = await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json");
+      const worldData = await res.json();
+      const countries = topojson.feature(worldData, worldData.objects.countries).features;
+
+      // Renderizar Lámina 1: Norteamérica
+      renderZonaMapa(
+        '#container-north',
+        countries,
+        PAISES_NORTH,
+        d3.geoMercator().center([-100, 48]).scale(400),
+        '#ea580c'
+      );
+
+      // Renderizar Lámina 2: Centroamérica & Caribe (Escala ampliada 1:1 enorme)
+      renderZonaMapa(
+        '#container-central',
+        countries,
+        PAISES_CENTRAL,
+        d3.geoMercator().center([-80, 13]).scale(2200),
+        '#059669'
+      );
+
+      // Renderizar Lámina 3: Sudamérica
+      renderZonaMapa(
+        '#container-south',
+        countries,
+        PAISES_SOUTH,
+        d3.geoMercator().center([-60, -26]).scale(800),
+        '#0284c7'
+      );
+    }
+
+    function renderZonaMapa(containerSelector, allCountries, listaFiltro, projection, themeColor) {
+      const container = document.querySelector(containerSelector);
+      const width = container.clientWidth || 940;
+      const height = container.clientHeight || 550;
+
+      projection.translate([width / 2, height / 2]);
+      const pathGen = d3.geoPath().projection(projection);
+
+      const svg = d3.select(containerSelector)
+        .append('svg')
+        .attr('class', 'geo-svg')
+        .attr('viewBox', `0 0 ${width} ${height}`);
+
+      // Filtrar los países de la zona
+      const paisesZona = allCountries.filter(d => {
+        const name = d.properties.name;
+        return listaFiltro.includes(name) ||
+          (name === "Dominican Rep." && listaFiltro.includes("Dominican Republic")) ||
+          (name === "United States of America" && listaFiltro.includes("United States"));
+      });
+
+      // Dibujar polígonos
+      svg.selectAll('.country-poly')
+        .data(paisesZona)
+        .enter()
+        .append('path')
+        .attr('class', 'country-poly active-target')
+        .attr('d', pathGen)
+        .attr('fill', '#f8fafc')
+        .attr('stroke', themeColor)
+        .attr('stroke-width', 2);
+
+      // Dibujar Círculos "Target / Dock" y Etiquetas en el centroide de cada país
+      paisesZona.forEach(d => {
+        let canonicalName = d.properties.name;
+        if (canonicalName === "United States of America") canonicalName = "United States";
+        if (canonicalName === "Dominican Rep.") canonicalName = "Dominican Republic";
+
+        const centroid = pathGen.centroid(d);
+        if (centroid && !isNaN(centroid[0]) && !isNaN(centroid[1])) {
+          let cx = centroid[0];
+          let cy = centroid[1];
+
+          // Ajuste fino de etiqueta para países alargados
+          if (canonicalName === "Chile") { cx += 5; cy -= 15; }
+          if (canonicalName === "United States") { cy += 10; }
+          if (canonicalName === "Panama") { cy += 5; }
+
+          // Círculo diana para posar la tarjeta ArUco
+          svg.append('circle')
+            .attr('class', 'country-target-circle')
+            .attr('cx', cx)
+            .attr('cy', cy)
+            .attr('r', 26)
+            .attr('stroke', themeColor);
+
+          // Texto del país en español
+          const labelGroup = svg.append('g').attr('class', 'country-label-group');
+          labelGroup.append('text')
+            .attr('x', cx)
+            .attr('y', cy + 4)
+            .text(NOMBRES_ESP[canonicalName] || canonicalName);
+        }
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', cargarYRenderizarMapas);
+  </script>
+</body>
+
+</html>
