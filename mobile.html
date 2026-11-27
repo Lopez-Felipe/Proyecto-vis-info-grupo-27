@@ -269,6 +269,100 @@
     const nameT2 = document.getElementById('name-t2');
     const zoneT2 = document.getElementById('zone-t2');
 
+    let peer = null;
+    let conn = null;
+    let pais1Actual = null;
+    let pais2Actual = null;
+
+    let detector = null;
+    try {
+      detector = new AR.Detector();
+    } catch(e) {
+      console.warn("Fallo inicializando AR.Detector:", e);
+    }
+
+    // 1. Conexión PeerJS con la pantalla del computador
+    if (hostPeerId) {
+      statusText.textContent = "Conectando al PC...";
+      
+      const peerConfig = {
+        debug: 1,
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun2.l.google.com:19302' }
+          ]
+        }
+      };
+
+      peer = new Peer(peerConfig);
+
+      peer.on('open', (myId) => {
+        console.log("Mi Peer ID en celular:", myId);
+        conn = peer.connect(hostPeerId, { reliable: true });
+
+        conn.on('open', () => {
+          statusDot.classList.add('connected');
+          statusText.textContent = "Conectado al PC";
+          mostrarToast("✓ Enlazado con la pantalla central");
+        });
+
+        conn.on('close', () => {
+          statusDot.classList.remove('connected');
+          statusText.textContent = "Desconectado";
+        });
+
+        conn.on('error', (err) => {
+          console.error("Error en conexión:", err);
+          statusText.textContent = "Error al enlazar";
+        });
+      });
+
+      peer.on('error', (err) => {
+        console.error("Error en Peer:", err);
+        statusText.textContent = "Reintentando...";
+        setTimeout(() => {
+          if (!conn || !conn.open) {
+            conn = peer.connect(hostPeerId, { reliable: true });
+          }
+        }, 1500);
+      });
+    } else {
+      statusText.textContent = "Modo Local (Sin enlace)";
+    }
+
+    // Iniciar cámara trasera
+    async function iniciarCamara() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 640 },
+            height: { ideal: 480 }
+          },
+          audio: false
+        });
+        video.srcObject = stream;
+        video.onloadedmetadata = () => {
+          video.play();
+          ajustarCanvas();
+          requestAnimationFrame(procesarFrame);
+        };
+      } catch (err) {
+        alert("Error de cámara: " + err.message);
+      }
+    }
+
+    function ajustarCanvas() {
+      const w = video.videoWidth || 640;
+      const h = video.videoHeight || 480;
+      overlay.width = w;
+      overlay.height = h;
+      proc.width = Math.min(w, 480);
+      proc.height = Math.round(proc.width * (h / w));
+    }
+
     // IDs de ArUco de cada Lámina y Turbina
     const ID_TURBINA_1 = 0;  // Tarjeta ArUco #0 -> Controla Turbina 1
     const ID_TURBINA_2 = 1;  // Tarjeta ArUco #1 -> Controla Turbina 2

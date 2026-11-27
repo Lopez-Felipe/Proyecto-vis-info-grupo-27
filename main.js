@@ -1188,15 +1188,25 @@ function startChartRace() {
 // ==========================================
 
 function initPeerConnection() {
-  if (peerInstance) return;
+  if (peerInstance && !peerInstance.destroyed) return;
 
-  const randomRoom = 'descarbo-' + Math.floor(1000 + Math.random() * 9000);
+  const peerConfig = {
+    debug: 1,
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' }
+      ]
+    }
+  };
 
   try {
-    peerInstance = new Peer(randomRoom);
+    // Dejar que el servidor de PeerJS asigne un ID único garantizado sin colisiones
+    peerInstance = new Peer(peerConfig);
 
     peerInstance.on('open', (id) => {
-      console.log('✓ Servidor PeerJS listo con ID de sala:', id);
+      console.log('✓ Servidor PeerJS listo con ID:', id);
       renderQRCode(id);
     });
 
