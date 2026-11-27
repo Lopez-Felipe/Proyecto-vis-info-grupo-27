@@ -486,6 +486,8 @@ async function loadEnergyData() {
 // Renderizado del globo terráqueo interactivo
 async function renderMap() {
   const container = document.getElementById('map-container');
+  if (!container) return;
+  container.innerHTML = '';
   const width = container.clientWidth || 800;
   const height = container.clientHeight || 700;
   const initialScale = Math.min(width, height) * 0.45;
@@ -577,24 +579,34 @@ async function renderMap() {
   svg.call(drag);
   svg.call(zoom);
 
-  document.getElementById('btn-zoom-in').addEventListener('click', () => {
-    projection.scale(projection.scale() * 1.3);
-    updateGlobe();
-  });
+  const btnZoomIn = document.getElementById('btn-zoom-in');
+  if (btnZoomIn) {
+    btnZoomIn.addEventListener('click', () => {
+      projection.scale(projection.scale() * 1.3);
+      updateGlobe();
+    });
+  }
 
-  document.getElementById('btn-zoom-out').addEventListener('click', () => {
-    projection.scale(projection.scale() * 0.77);
-    updateGlobe();
-  });
+  const btnZoomOut = document.getElementById('btn-zoom-out');
+  if (btnZoomOut) {
+    btnZoomOut.addEventListener('click', () => {
+      projection.scale(projection.scale() * 0.77);
+      updateGlobe();
+    });
+  }
 
-  document.getElementById('btn-reset-view').addEventListener('click', () => {
-    projection.scale(initialScale);
-    projection.rotate([...initialRotation]);
-    updateGlobe();
-  });
+  const btnResetView = document.getElementById('btn-reset-view');
+  if (btnResetView) {
+    btnResetView.addEventListener('click', () => {
+      projection.scale(initialScale);
+      projection.rotate([...initialRotation]);
+      updateGlobe();
+    });
+  }
 
   try {
-    const worldData = await d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
+    const res = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
+    const worldData = await res.json();
     const countries = topojson.feature(worldData, worldData.objects.countries).features;
 
     countriesPaths = g.selectAll('path.country')
