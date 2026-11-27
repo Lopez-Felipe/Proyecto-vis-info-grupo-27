@@ -140,6 +140,7 @@ if (btnConectarArduino1) {
       btnConectarArduino1.textContent = '✓ Arduino 1 Conectado';
       btnConectarArduino1.style.background = '#10b981';
       btnConectarArduino1.style.color = '#ffffff';
+      verificarYNotificarArduinosAlCelular();
     }
   });
 }
@@ -151,8 +152,18 @@ if (btnConectarArduino2) {
       btnConectarArduino2.textContent = '✓ Arduino 2 Conectado';
       btnConectarArduino2.style.background = '#06b6d4';
       btnConectarArduino2.style.color = '#ffffff';
+      verificarYNotificarArduinosAlCelular();
     }
   });
+}
+
+function verificarYNotificarArduinosAlCelular() {
+  if (arduino1Writer && arduino2Writer) {
+    if (peerConnection && peerConnection.open) {
+      peerConnection.send({ type: 'ARDUINOS_READY' });
+      console.log("✓ Ambos Arduinos conectados. Notificación enviada al celular");
+    }
+  }
 }
 
 // Conexión limpia y directa de Arduino 1 (Sin alerts bloqueantes)
