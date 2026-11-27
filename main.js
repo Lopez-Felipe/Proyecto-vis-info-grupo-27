@@ -1289,6 +1289,23 @@ function activarModoComparacionDual() {
     chartAnimationId = null;
   }
   stopSonification();
+
+  // Conectar ambos Arduinos de inmediato al entrar a la comparativa dual
+  conectarAmbosArduinosSecuencial();
+}
+
+async function conectarAmbosArduinosSecuencial() {
+  if (!("serial" in navigator)) return;
+  if (!arduino1Writer) {
+    await conectarArduino1();
+  }
+  if (!arduino2Writer) {
+    await conectarArduino2();
+  }
+  // Notificar al celular que ambos Arduinos ya están listos para comenzar escaneo
+  if (peerConnection && peerConnection.open) {
+    peerConnection.send({ type: 'ARDUINOS_READY' });
+  }
 }
 
 if (btnBackFromCompare) {

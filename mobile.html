@@ -3,16 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Cámara Cenital ArUco - Descarbonización V4</title>
+  <title>Escaneo Cenital ArUco - Descarbonización</title>
   <!-- Tipografía moderna -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
   
-  <!-- PeerJS para conexión con el PC -->
+  <!-- PeerJS -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  
-  <!-- Librería js-aruco2: detección nativa de marcadores ArUco a 30 FPS -->
+  <!-- js-aruco2 -->
   <script src="https://cdn.jsdelivr.net/npm/js-aruco2@1.0.3/dist/aruco.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/js-aruco2@1.0.3/dist/cv.min.js"></script>
 
@@ -32,18 +31,21 @@
       font-family: 'Plus Jakarta Sans', sans-serif;
       background-color: var(--bg-dark);
       color: var(--text-main);
-      min-height: 100vh;
+      height: 100vh;
       display: flex;
       flex-direction: column;
-      padding: 12px;
-      overflow-x: hidden;
+      padding: 10px;
+      overflow: hidden;
     }
 
+    /* HEADER */
     header {
-      text-align: center;
-      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       padding-bottom: 8px;
       border-bottom: 1px solid var(--border-color);
+      flex-shrink: 0;
     }
     .badge-status {
       display: inline-flex;
@@ -56,7 +58,6 @@
       border: 1px solid rgba(6, 182, 212, 0.3);
       padding: 3px 10px;
       border-radius: 9999px;
-      margin-bottom: 4px;
     }
     .status-dot {
       width: 8px;
@@ -65,21 +66,141 @@
       background: #eab308;
     }
     .status-dot.connected { background: var(--accent-green); }
-    h1 { font-size: 1.1rem; font-weight: 800; letter-spacing: -0.3px; }
-    p.sub { font-size: 0.75rem; color: var(--text-muted); }
 
-    /* Visor de Cámara Cenital */
+    /* 1. PARTE SUPERIOR: Selector de Zona y Ranuras de Países */
+    .top-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Botones de Zona (Norte, Centro, Sur) */
+    .zone-selector-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+    }
+    .btn-zone {
+      background: #1e293b;
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 7px 4px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s ease;
+    }
+    .btn-zone.active-zone {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(2, 132, 199, 0.4);
+    }
+
+    /* Ranuras de los 2 Países */
+    .turbines-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .t-slot {
+      background: var(--bg-card);
+      border: 1.5px dashed var(--border-color);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: all 0.2s ease;
+    }
+    .t-slot.filled-slot-1 {
+      border-style: solid;
+      border-color: var(--accent-green);
+      background: rgba(16, 185, 129, 0.12);
+    }
+    .t-slot.filled-slot-2 {
+      border-style: solid;
+      border-color: var(--accent-cyan);
+      background: rgba(6, 182, 212, 0.12);
+    }
+    .t-tag-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .t-num { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; }
+    .t-id-badge {
+      font-size: 0.65rem;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .t-country-name {
+      font-size: 0.9rem;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .t-zone-label { font-size: 0.68rem; color: var(--text-muted); }
+
+    /* Barra de Acción / Confirmar País */
+    .confirm-bar {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+      flex-shrink: 0;
+    }
+    #btn-confirm-country {
+      flex: 1;
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: white;
+      border: none;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      font-family: inherit;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    #btn-start-race {
+      flex: 1;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: white;
+      border: none;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      font-family: inherit;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+    }
+
+    /* 2. PARTE INFERIOR: La Cámara ocupa TODO el resto de la pantalla */
     .cam-container {
       position: relative;
+      flex: 1;
       width: 100%;
-      aspect-ratio: 4 / 3;
-      max-height: 48vh;
-      border-radius: 14px;
+      margin-top: 8px;
+      border-radius: 12px;
       overflow: hidden;
       border: 2px solid rgba(6, 182, 212, 0.4);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
       background: #000;
-      margin-bottom: 10px;
     }
     video#cam-feed {
       width: 100%;
@@ -94,109 +215,43 @@
       height: 100%;
       pointer-events: none;
     }
-    canvas#cam-proc {
-      display: none;
-    }
+    canvas#cam-proc { display: none; }
 
-    /* Grid de Estado de las 2 Turbinas Físicas */
-    .turbines-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-    .t-slot {
-      background: var(--bg-card);
-      border: 1.5px dashed var(--border-color);
-      border-radius: 12px;
-      padding: 10px 12px;
+    /* Bloqueo si Arduinos no están listos */
+    #blocker-arduinos {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(7, 13, 24, 0.88);
+      backdrop-filter: blur(4px);
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      transition: all 0.25s ease;
-    }
-    .t-slot.detected-t1 {
-      border-style: solid;
-      border-color: var(--accent-green);
-      background: rgba(16, 185, 129, 0.12);
-      box-shadow: 0 0 16px rgba(16, 185, 129, 0.25);
-    }
-    .t-slot.detected-t2 {
-      border-style: solid;
-      border-color: var(--accent-cyan);
-      background: rgba(6, 182, 212, 0.12);
-      box-shadow: 0 0 16px rgba(6, 182, 212, 0.25);
-    }
-    .t-tag-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .t-num {
-      font-size: 0.72rem;
-      font-weight: 800;
-      text-transform: uppercase;
-    }
-    .t-id-badge {
-      font-size: 0.65rem;
-      font-weight: 800;
-      padding: 2px 6px;
-      border-radius: 4px;
-      background: rgba(255, 255, 255, 0.1);
-      color: #e2e8f0;
-    }
-    .t-country-name {
-      font-size: 0.95rem;
-      font-weight: 800;
-      color: var(--text-main);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .t-zone-label {
-      font-size: 0.7rem;
-      color: var(--text-muted);
-    }
-
-    /* Botón Iniciar Carrera */
-    #btn-start-race {
-      width: 100%;
-      background: linear-gradient(135deg, #10b981, #059669);
-      color: white;
-      border: none;
-      padding: 14px;
-      border-radius: 12px;
-      font-size: 0.95rem;
-      font-weight: 800;
-      font-family: inherit;
-      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4);
-      cursor: pointer;
-      display: none;
       align-items: center;
       justify-content: center;
-      gap: 8px;
-      margin-top: 4px;
+      z-index: 50;
+      text-align: center;
+      padding: 20px;
     }
-    #btn-start-race:active {
-      transform: scale(0.98);
-    }
+    #blocker-arduinos h3 { font-size: 1rem; color: #38bdf8; margin-bottom: 6px; }
+    #blocker-arduinos p { font-size: 0.8rem; color: #94a3b8; }
 
-    /* Avisos y toast */
+    /* Toast */
     .toast {
       position: fixed;
-      bottom: 20px;
+      bottom: 16px;
       left: 50%;
       transform: translateX(-50%);
       background: rgba(15, 23, 42, 0.95);
       border: 1px solid var(--accent-green);
       color: white;
-      padding: 8px 16px;
-      border-radius: 30px;
-      font-size: 0.75rem;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.72rem;
       font-weight: 700;
       display: none;
       z-index: 1000;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
     }
   </style>
 </head>
@@ -205,54 +260,77 @@
   <header>
     <div class="badge-status">
       <div class="status-dot" id="peer-status-dot"></div>
-      <span id="peer-status-text">Conectando con PC...</span>
+      <span id="peer-status-text">Conectando...</span>
     </div>
-    <h1>📷 Visor Cenital ArUco (V4)</h1>
-    <p class="sub">Apunta al mapa A2 con las 2 turbinas físicas</p>
+    <span style="font-size: 0.75rem; font-weight: 700; color: #94a3b8;">Mapa Interactivo Cenital</span>
   </header>
 
-  <!-- Contenedor del video cenital -->
+  <!-- 1. PARTE SUPERIOR: Selector de Zona & Ranuras de Países -->
+  <div class="top-controls">
+    <!-- Selector de Zona Geográfica -->
+    <div class="zone-selector-row">
+      <button class="btn-zone" id="btn-zone-north" onclick="cambiarZona('NORTH')">Norteamérica</button>
+      <button class="btn-zone" id="btn-zone-central" onclick="cambiarZona('CENTRAL')">Centroamérica</button>
+      <button class="btn-zone active-zone" id="btn-zone-south" onclick="cambiarZona('SOUTH')">Sudamérica</button>
+    </div>
+
+    <!-- Ranuras de las 2 Turbinas -->
+    <div class="turbines-grid">
+      <div class="t-slot" id="slot-t1">
+        <div class="t-tag-row">
+          <span class="t-num" style="color: var(--accent-green);">Turbina 1</span>
+          <span class="t-id-badge">ArUco #0</span>
+        </div>
+        <div class="t-country-name" id="name-t1">Esperando ficha...</div>
+        <div class="t-zone-label" id="zone-t1">Apoya la tarjeta en un país</div>
+      </div>
+
+      <div class="t-slot" id="slot-t2">
+        <div class="t-tag-row">
+          <span class="t-num" style="color: var(--accent-cyan);">Turbina 2</span>
+          <span class="t-id-badge">ArUco #1</span>
+        </div>
+        <div class="t-country-name" id="name-t2">Esperando ficha...</div>
+        <div class="t-zone-label" id="zone-t2">Apoya la tarjeta en un país</div>
+      </div>
+    </div>
+
+    <!-- Botones de Acción -->
+    <div class="confirm-bar">
+      <button id="btn-confirm-country">
+        <span>✓</span> Confirmar País Detectado
+      </button>
+      <button id="btn-start-race">
+        <span>▶</span> Iniciar Carrera en Turbinas
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. PARTE INFERIOR: Cámara Cenital que rellena todo el resto -->
   <div class="cam-container">
     <video id="cam-feed" playsinline autoplay muted></video>
     <canvas id="cam-overlay"></canvas>
     <canvas id="cam-proc"></canvas>
-  </div>
 
-  <!-- Slots de las Turbinas -->
-  <div class="turbines-grid">
-    <div class="t-slot" id="slot-t1">
-      <div class="t-tag-row">
-        <span class="t-num" style="color: var(--accent-green);">Turbina 1</span>
-        <span class="t-id-badge">ArUco #0</span>
-      </div>
-      <div class="t-country-name" id="name-t1">Coloca en el mapa...</div>
-      <div class="t-zone-label" id="zone-t1">Zona: Esperando</div>
-    </div>
-
-    <div class="t-slot" id="slot-t2">
-      <div class="t-tag-row">
-        <span class="t-num" style="color: var(--accent-cyan);">Turbina 2</span>
-        <span class="t-id-badge">ArUco #1</span>
-      </div>
-      <div class="t-country-name" id="name-t2">Coloca en el mapa...</div>
-      <div class="t-zone-label" id="zone-t2">Zona: Esperando</div>
+    <!-- Bloqueo hasta que los 2 Arduinos estén conectados en el PC -->
+    <div id="blocker-arduinos">
+      <div style="font-size: 2rem; margin-bottom: 8px;">🔌</div>
+      <h3 id="blocker-title">Conectando Arduinos en PC...</h3>
+      <p id="blocker-desc">Acepta la conexión de los 2 puertos USB en el computador para habilitar el escáner.</p>
     </div>
   </div>
-
-  <!-- Botón Iniciar Carrera -->
-  <button id="btn-start-race">
-    <span>▶</span> Iniciar Carrera en Turbinas
-  </button>
 
   <div class="toast" id="toast-msg"></div>
 
   <script>
-    // Parámetros PeerJS desde URL (soporta ?id= y ?room=)
     const urlParams = new URLSearchParams(window.location.search);
     const hostPeerId = urlParams.get('id') || urlParams.get('room');
 
     const statusDot = document.getElementById('peer-status-dot');
     const statusText = document.getElementById('peer-status-text');
+    const blocker = document.getElementById('blocker-arduinos');
+
+    const btnConfirm = document.getElementById('btn-confirm-country');
     const btnStartRace = document.getElementById('btn-start-race');
 
     const video = document.getElementById('cam-feed');
@@ -269,70 +347,73 @@
     const nameT2 = document.getElementById('name-t2');
     const zoneT2 = document.getElementById('zone-t2');
 
+    let zonaActiva = "SOUTH"; // Por defecto Sudamérica (la que imprimiste)
     let peer = null;
     let conn = null;
-    let pais1Actual = null;
-    let pais2Actual = null;
-
+    let arduinosListos = false;
     let detector = null;
+
+    let tarjetaEnfocada = null; // { id: 0 o 1, country: { key, name, zone } }
+    let pais1Confirmado = null;
+    let pais2Confirmado = null;
+    let pausaEscaneo = false;
+
     try {
       detector = new AR.Detector();
     } catch(e) {
       console.warn("Fallo inicializando AR.Detector:", e);
     }
 
-    // 1. Conexión PeerJS con la pantalla del computador
+    function cambiarZona(zona) {
+      zonaActiva = zona;
+      document.querySelectorAll('.btn-zone').forEach(b => b.classList.remove('active-zone'));
+      if (zona === 'NORTH') document.getElementById('btn-zone-north').classList.add('active-zone');
+      else if (zona === 'CENTRAL') document.getElementById('btn-zone-central').classList.add('active-zone');
+      else document.getElementById('btn-zone-south').classList.add('active-zone');
+      mostrarToast(`🗺️ Vista de Mapa: ${zona}`);
+    }
+
+    // 1. Conexión PeerJS con el computador
     if (hostPeerId) {
       statusText.textContent = "Conectando al PC...";
-      
-      const peerConfig = {
-        debug: 1,
+      peer = new Peer({
         config: {
           iceServers: [
             { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:stun1.l.google.com:19302' },
-            { urls: 'stun:stun2.l.google.com:19302' }
+            { urls: 'stun:stun1.l.google.com:19302' }
           ]
         }
-      };
-
-      peer = new Peer(peerConfig);
+      });
 
       peer.on('open', (myId) => {
-        console.log("Mi Peer ID en celular:", myId);
         conn = peer.connect(hostPeerId, { reliable: true });
 
         conn.on('open', () => {
           statusDot.classList.add('connected');
-          statusText.textContent = "Conectado al PC";
-          mostrarToast("✓ Enlazado con la pantalla central");
+          statusText.textContent = "Enlazado al PC";
+        });
+
+        conn.on('data', (data) => {
+          if (data && data.type === 'ARDUINOS_READY') {
+            arduinosListos = true;
+            blocker.style.display = 'none';
+            mostrarToast("✓ 2 Arduinos Conectados. Listo para escanear");
+          }
         });
 
         conn.on('close', () => {
           statusDot.classList.remove('connected');
           statusText.textContent = "Desconectado";
         });
-
-        conn.on('error', (err) => {
-          console.error("Error en conexión:", err);
-          statusText.textContent = "Error al enlazar";
-        });
-      });
-
-      peer.on('error', (err) => {
-        console.error("Error en Peer:", err);
-        statusText.textContent = "Reintentando...";
-        setTimeout(() => {
-          if (!conn || !conn.open) {
-            conn = peer.connect(hostPeerId, { reliable: true });
-          }
-        }, 1500);
       });
     } else {
-      statusText.textContent = "Modo Local (Sin enlace)";
+      // Modo autónomo para pruebas
+      arduinosListos = true;
+      blocker.style.display = 'none';
+      statusText.textContent = "Modo Local";
     }
 
-    // Iniciar cámara trasera
+    // Iniciar cámara
     async function iniciarCamara() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -363,40 +444,24 @@
       proc.height = Math.round(proc.width * (h / w));
     }
 
-    // IDs de ArUco de cada Lámina y Turbina
-    const ID_TURBINA_1 = 0;  // Tarjeta ArUco #0 -> Controla Turbina 1
-    const ID_TURBINA_2 = 1;  // Tarjeta ArUco #1 -> Controla Turbina 2
-
-    const ID_ZONA_NORTH = 10;   // ArUco esquina Lámina Norteamérica
-    const ID_ZONA_CENTRAL = 20; // ArUco esquina Lámina Centroamérica
-    const ID_ZONA_SOUTH = 30;   // ArUco esquina Lámina Sudamérica
-
-    let laminaActiva = "CENTRAL"; // Por defecto o detectada automáticamente
-
-    // Resolución precisa de países según la escala que configuraste (400, 2200, 800)
-    function resolverPaisEnLamina(relX, relY, lamina) {
-      if (lamina === "NORTH") {
-        // Con scale(400) centrado en [-100, 48]
+    // Resolución precisa según la lámina
+    function resolverPaisEnLamina(relX, relY, zona) {
+      if (zona === "NORTH") {
         if (relY < 0.40) return { key: 'Canada', name: 'Canadá', zone: 'Norteamérica' };
         if (relY < 0.72) return { key: 'United States', name: 'Estados Unidos', zone: 'Norteamérica' };
         return { key: 'Mexico', name: 'México', zone: 'Norteamérica' };
-      } else if (lamina === "CENTRAL") {
-        // Con scale(2200) centrado en [-80, 13] (Centroamérica ocupa de izquierda a derecha)
+      } else if (zona === "CENTRAL") {
         if (relX < 0.28) return { key: 'Guatemala', name: 'Guatemala', zone: 'Centroamérica & Caribe' };
         if (relX < 0.45) {
-          return relY < 0.48 
-            ? { key: 'Honduras', name: 'Honduras', zone: 'Centroamérica & Caribe' }
-            : { key: 'Nicaragua', name: 'Nicaragua', zone: 'Centroamérica & Caribe' };
+          return relY < 0.48 ? { key: 'Honduras', name: 'Honduras', zone: 'Centroamérica & Caribe' } : { key: 'Nicaragua', name: 'Nicaragua', zone: 'Centroamérica & Caribe' };
         }
         if (relX < 0.65) return { key: 'Costa Rica', name: 'Costa Rica', zone: 'Centroamérica & Caribe' };
         if (relX < 0.82) return { key: 'Panama', name: 'Panamá', zone: 'Centroamérica & Caribe' };
         return { key: 'Dominican Republic', name: 'Rep. Dominicana', zone: 'Centroamérica & Caribe' };
       } else {
-        // Con scale(800) centrado en [-60, -26] (Sudamérica)
+        // SUDAMÉRICA (La que tienes impresa en la foto)
         if (relY < 0.28) {
-          return relX < 0.48 
-            ? { key: 'Colombia', name: 'Colombia', zone: 'Sudamérica' }
-            : { key: 'Venezuela', name: 'Venezuela', zone: 'Sudamérica' };
+          return relX < 0.48 ? { key: 'Colombia', name: 'Colombia', zone: 'Sudamérica' } : { key: 'Venezuela', name: 'Venezuela', zone: 'Sudamérica' };
         }
         if (relY < 0.52) {
           if (relX < 0.32) return { key: 'Ecuador', name: 'Ecuador', zone: 'Sudamérica' };
@@ -408,16 +473,16 @@
           if (relX < 0.62) return { key: 'Paraguay', name: 'Paraguay', zone: 'Sudamérica' };
           return { key: 'Brazil', name: 'Brasil', zone: 'Sudamérica' };
         }
-        // Cono Sur (Sur profundo)
+        // Cono Sur
         if (relX < 0.38) return { key: 'Chile', name: 'Chile', zone: 'Sudamérica' };
         if (relX > 0.62) return { key: 'Uruguay', name: 'Uruguay', zone: 'Sudamérica' };
         return { key: 'Argentina', name: 'Argentina', zone: 'Sudamérica' };
       }
     }
 
-    // 4. Bucle de Procesamiento de Visión
+    // Bucle de Procesamiento
     function procesarFrame() {
-      if (video.readyState === video.HAVE_ENOUGH_DATA && detector) {
+      if (video.readyState === video.HAVE_ENOUGH_DATA && detector && !pausaEscaneo) {
         const pw = proc.width;
         const ph = proc.height;
         const ow = overlay.width;
@@ -432,23 +497,16 @@
         } catch(e) {}
 
         overlayCtx.clearRect(0, 0, ow, oh);
-        dibujarGuiasMapa(ow, oh);
+        dibujarGuiasZona(ow, oh, zonaActiva);
 
         const scaleX = ow / pw;
         const scaleY = oh / ph;
 
-        let t1Visto = false;
-        let t2Visto = false;
-
-        // 1. Detectar si la cámara ve el marcador de zona de la lámina
-        markers.forEach(m => {
-          if (m.id === ID_ZONA_NORTH) laminaActiva = "NORTH";
-          else if (m.id === ID_ZONA_CENTRAL) laminaActiva = "CENTRAL";
-          else if (m.id === ID_ZONA_SOUTH) laminaActiva = "SOUTH";
-        });
+        let marcadorValidoVisto = null;
 
         markers.forEach(marker => {
-          if (marker.id === ID_ZONA_NORTH || marker.id === ID_ZONA_CENTRAL || marker.id === ID_ZONA_SOUTH) return;
+          // Acepta ID 0 o ID 1
+          if (marker.id !== 0 && marker.id !== 1) return;
 
           let cx = 0, cy = 0;
           for (let i = 0; i < 4; i++) {
@@ -460,49 +518,18 @@
 
           const relX = cx / ow;
           const relY = cy / oh;
-          const paisDetectado = resolverPaisEnLamina(relX, relY, laminaActiva);
+          const pais = resolverPaisEnLamina(relX, relY, zonaActiva);
 
-          // Contorno ArUco
+          marcadorValidoVisto = { id: marker.id, country: pais, x: cx, y: cy };
+
+          // Dibujar borde verde o cian
+          const color = (marker.id === 0) ? "#10b981" : "#06b6d4";
           overlayCtx.beginPath();
           overlayCtx.moveTo(marker.corners[0].x * scaleX, marker.corners[0].y * scaleY);
           for (let i = 1; i < 4; i++) {
             overlayCtx.lineTo(marker.corners[i].x * scaleX, marker.corners[i].y * scaleY);
           }
           overlayCtx.closePath();
-
-          let color = "#e2e8f0";
-          let label = `ID ${marker.id}`;
-
-          if (marker.id === ID_TURBINA_1) {
-            t1Visto = true;
-            color = "#10b981";
-            label = `TURBINA 1: ${paisDetectado.name}`;
-            
-            slotT1.classList.add('detected-t1');
-            nameT1.textContent = paisDetectado.name;
-            zoneT1.textContent = `📍 ${paisDetectado.zone}`;
-
-            if (!pais1Actual || pais1Actual.key !== paisDetectado.key) {
-              pais1Actual = paisDetectado;
-              enviarAlPC({ type: 'SELECT_COUNTRY_1', country: paisDetectado });
-              if (navigator.vibrate) navigator.vibrate(50);
-            }
-          } else if (marker.id === ID_TURBINA_2) {
-            t2Visto = true;
-            color = "#06b6d4";
-            label = `TURBINA 2: ${paisDetectado.name}`;
-
-            slotT2.classList.add('detected-t2');
-            nameT2.textContent = paisDetectado.name;
-            zoneT2.textContent = `📍 ${paisDetectado.zone}`;
-
-            if (!pais2Actual || pais2Actual.key !== paisDetectado.key) {
-              pais2Actual = paisDetectado;
-              enviarAlPC({ type: 'SELECT_COUNTRY_2', country: paisDetectado });
-              if (navigator.vibrate) navigator.vibrate(50);
-            }
-          }
-
           overlayCtx.lineWidth = 4;
           overlayCtx.strokeStyle = color;
           overlayCtx.stroke();
@@ -513,40 +540,75 @@
           overlayCtx.fillStyle = color;
           overlayCtx.fill();
 
-          // Texto
-          overlayCtx.font = "bold 13px 'Plus Jakarta Sans', sans-serif";
+          // Nombre de país flotante
+          overlayCtx.font = "bold 14px 'Plus Jakarta Sans', sans-serif";
           overlayCtx.fillStyle = color;
-          overlayCtx.fillText(label, cx + 10, cy - 8);
+          overlayCtx.fillText(`${pais.name} (ArUco #${marker.id})`, cx + 10, cy - 8);
         });
 
-        // Mostrar botón de inicio si ambas turbinas están sobre algún país
-        if (pais1Actual && pais2Actual) {
-          btnStartRace.style.display = "flex";
+        if (marcadorValidoVisto) {
+          tarjetaEnfocada = marcadorValidoVisto;
+          btnConfirm.style.display = "flex";
+          btnConfirm.innerHTML = `<span>✓</span> Confirmar ${marcadorValidoVisto.country.name} (Turbina ${marcadorValidoVisto.id === 0 ? 1 : 2})`;
+        } else {
+          tarjetaEnfocada = null;
+          btnConfirm.style.display = "none";
         }
       }
       requestAnimationFrame(procesarFrame);
     }
 
-    // Dibuja las líneas de zonas de América en la vista de cámara
-    function dibujarGuiasMapa(w, h) {
+    // Botón Confirmar País
+    btnConfirm.addEventListener('click', () => {
+      if (!tarjetaEnfocada) return;
+
+      const id = tarjetaEnfocada.id;
+      const pais = tarjetaEnfocada.country;
+
+      if (id === 0) {
+        pais1Confirmado = pais;
+        slotT1.classList.add('filled-slot-1');
+        nameT1.textContent = pais.name;
+        zoneT1.textContent = `📍 ${pais.zone}`;
+        enviarAlPC({ type: 'SELECT_COUNTRY_1', country: pais });
+      } else {
+        pais2Confirmado = pais;
+        slotT2.classList.add('filled-slot-2');
+        nameT2.textContent = pais.name;
+        zoneT2.textContent = `📍 ${pais.zone}`;
+        enviarAlPC({ type: 'SELECT_COUNTRY_2', country: pais });
+      }
+
+      if (navigator.vibrate) navigator.vibrate([70, 40, 70]);
+      mostrarToast(`✓ ${pais.name} asignado a Turbina ${id === 0 ? 1 : 2}`);
+
+      if (pais1Confirmado && pais2Confirmado) {
+        btnStartRace.style.display = "flex";
+      }
+
+      // Pausar 2 segundos antes de volver a escanear otra tarjeta
+      pausaEscaneo = true;
+      btnConfirm.style.display = "none";
+      setTimeout(() => {
+        pausaEscaneo = false;
+        mostrarToast("Listo para escanear siguiente tarjeta");
+      }, 2000);
+    });
+
+    // Botón Iniciar Carrera
+    btnStartRace.addEventListener('click', () => {
+      enviarAlPC({ type: 'START_RACE' });
+      if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+      mostrarToast("🚀 ¡Carrera iniciada en ambas turbinas!");
+    });
+
+    function dibujarGuiasZona(w, h, zona) {
       overlayCtx.save();
-      overlayCtx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+      overlayCtx.strokeStyle = "rgba(255, 255, 255, 0.15)";
       overlayCtx.lineWidth = 1;
-      overlayCtx.setLineDash([6, 6]);
-
-      overlayCtx.beginPath();
-      overlayCtx.moveTo(0, h * 0.38);
-      overlayCtx.lineTo(w, h * 0.38);
-
-      overlayCtx.moveTo(0, h * 0.62);
-      overlayCtx.lineTo(w, h * 0.62);
-      overlayCtx.stroke();
-
-      overlayCtx.font = "10px 'Plus Jakarta Sans', sans-serif";
-      overlayCtx.fillStyle = "rgba(255, 255, 255, 0.3)";
-      overlayCtx.fillText("NORTEAMÉRICA", 10, 20);
-      overlayCtx.fillText("CENTROAMÉRICA", 10, h * 0.38 + 18);
-      overlayCtx.fillText("SUDAMÉRICA", 10, h * 0.62 + 18);
+      overlayCtx.font = "11px 'Plus Jakarta Sans', sans-serif";
+      overlayCtx.fillStyle = "rgba(255, 255, 255, 0.35)";
+      overlayCtx.fillText(`ZONA ACTIVA: ${zona}`, 12, 22);
       overlayCtx.restore();
     }
 
@@ -555,13 +617,6 @@
         conn.send(msg);
       }
     }
-
-    // Botón Iniciar Carrera
-    btnStartRace.addEventListener('click', () => {
-      enviarAlPC({ type: 'START_RACE' });
-      if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
-      mostrarToast('🚀 ¡Carrera iniciada en Arduino!');
-    });
 
     function mostrarToast(txt) {
       const toast = document.getElementById('toast-msg');
