@@ -1228,7 +1228,7 @@ function renderQRCode(roomId) {
   if (!qrcodeCanvas) return;
   qrcodeCanvas.innerHTML = '';
 
-  const mobileUrl = `${window.location.origin}${window.location.pathname.replace('index.html', '')}mobile.html?room=${roomId}`;
+  const mobileUrl = `${window.location.origin}${window.location.pathname.replace('index.html', '')}mobile.html?id=${roomId}`;
   
   if (qrDirectLink) {
     qrDirectLink.href = mobileUrl;

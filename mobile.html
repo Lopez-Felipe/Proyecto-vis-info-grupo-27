@@ -247,9 +247,9 @@
   <div class="toast" id="toast-msg"></div>
 
   <script>
-    // Parámetros PeerJS desde URL
+    // Parámetros PeerJS desde URL (soporta ?id= y ?room=)
     const urlParams = new URLSearchParams(window.location.search);
-    const hostPeerId = urlParams.get('id');
+    const hostPeerId = urlParams.get('id') || urlParams.get('room');
 
     const statusDot = document.getElementById('peer-status-dot');
     const statusText = document.getElementById('peer-status-text');
