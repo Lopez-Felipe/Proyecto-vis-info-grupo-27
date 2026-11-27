@@ -130,43 +130,47 @@ let arduino2Port = null;
 let arduino2Writer = null;
 let arduino2UltimoComando = '';
 
+// Conexión individual de Arduino 1 (Turbina 1 - ArUco #0)
+async function conectarArduino1() {
+  if (!("serial" in navigator) || arduino1Writer) return;
+  try {
+    alert("⚡ Tarjeta ArUco #0 detectada: Selecciona el puerto USB de ARDUINO 1 (Turbina 1)");
+    arduino1Port = await navigator.serial.requestPort();
+    await arduino1Port.open({ baudRate: 9600 });
+    const textEncoder1 = new TextEncoderStream();
+    textEncoder1.readable.pipeTo(arduino1Port.writable);
+    arduino1Writer = textEncoder1.writable.getWriter();
+    console.log("✓ Arduino 1 (Turbina 1) conectado con éxito");
+    await enviarComandoArduino1('STOP');
+  } catch (err) {
+    console.warn("Arduino 1 no conectado:", err);
+  }
+}
+
+// Conexión individual de Arduino 2 (Turbina 2 - ArUco #1)
+async function conectarArduino2() {
+  if (!("serial" in navigator) || arduino2Writer) return;
+  try {
+    alert("⚡ Tarjeta ArUco #1 detectada: Selecciona el puerto USB de ARDUINO 2 (Turbina 2)");
+    arduino2Port = await navigator.serial.requestPort();
+    await arduino2Port.open({ baudRate: 9600 });
+    const textEncoder2 = new TextEncoderStream();
+    textEncoder2.readable.pipeTo(arduino2Port.writable);
+    arduino2Writer = textEncoder2.writable.getWriter();
+    console.log("✓ Arduino 2 (Turbina 2) conectado con éxito");
+    await enviarComandoArduino2('STOP');
+  } catch (err) {
+    console.warn("Arduino 2 no conectado:", err);
+  }
+}
+
 async function conectarArduinoAutomatico() {
   if (!("serial" in navigator)) {
     console.warn("Navegador no soporta Web Serial API");
     return;
   }
-
-  // Conectar Arduino 1 si no está conectado
-  if (!arduino1Writer) {
-    try {
-      alert("Selecciona el puerto USB de ARDUINO 1 (Turbina 1 - Tarjeta ArUco #0)");
-      arduino1Port = await navigator.serial.requestPort();
-      await arduino1Port.open({ baudRate: 9600 });
-      const textEncoder1 = new TextEncoderStream();
-      textEncoder1.readable.pipeTo(arduino1Port.writable);
-      arduino1Writer = textEncoder1.writable.getWriter();
-      console.log("✓ Arduino 1 (Turbina 1) conectado con éxito");
-      await enviarComandoArduino1('STOP');
-    } catch (err) {
-      console.warn("Arduino 1 no conectado:", err);
-    }
-  }
-
-  // Conectar Arduino 2 si no está conectado
-  if (!arduino2Writer) {
-    try {
-      alert("Selecciona el puerto USB de ARDUINO 2 (Turbina 2 - Tarjeta ArUco #1)");
-      arduino2Port = await navigator.serial.requestPort();
-      await arduino2Port.open({ baudRate: 9600 });
-      const textEncoder2 = new TextEncoderStream();
-      textEncoder2.readable.pipeTo(arduino2Port.writable);
-      arduino2Writer = textEncoder2.writable.getWriter();
-      console.log("✓ Arduino 2 (Turbina 2) conectado con éxito");
-      await enviarComandoArduino2('STOP');
-    } catch (err) {
-      console.warn("Arduino 2 no conectado:", err);
-    }
-  }
+  if (!arduino1Writer) await conectarArduino1();
+  if (!arduino2Writer) await conectarArduino2();
 }
 
 async function enviarComandoArduino1(cmd) {
@@ -1301,7 +1305,7 @@ if (btnBackFromCompare) {
 }
 
 // Manejar mensajes entrantes desde el celular
-function handleMobileMessage(msg) {
+async function handleMobileMessage(msg) {
   if (!msg || !msg.type) return;
 
   if (msg.type === 'SELECT_COUNTRY_1') {
@@ -1310,12 +1314,22 @@ function handleMobileMessage(msg) {
     compareCountry1 = countryName;
     actualizarSlotUI(1, countryName, msg.country.zone);
     verificarListosParaComparar();
+
+    // Si aún no se ha conectado el Arduino 1, pedir puerto USB en el computador
+    if (!arduino1Writer) {
+      await conectarArduino1();
+    }
   } else if (msg.type === 'SELECT_COUNTRY_2') {
     const rawCountry = (msg.country && msg.country.key) || msg.country;
     const countryName = normalizarNombre(rawCountry);
     compareCountry2 = countryName;
     actualizarSlotUI(2, countryName, msg.country.zone);
     verificarListosParaComparar();
+
+    // Si aún no se ha conectado el Arduino 2, pedir puerto USB en el computador
+    if (!arduino2Writer) {
+      await conectarArduino2();
+    }
   } else if (msg.type === 'START_RACE') {
     iniciarCarreraComparativa();
   }
