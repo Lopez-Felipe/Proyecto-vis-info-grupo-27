@@ -118,37 +118,95 @@ function obtenerBanderaSrc(countryName) {
 // CONEXIÓN DIRECTA A ARDUINO (Web Serial API)
 // Envía comandos "P1,P2" para 2 Servomotores (Aerogeneradores)
 // ==========================================
-let arduinoPort = null;
-let arduinoWriter = null;
-let arduinoUltimoComando = '';
+// CONTROL DE 2 ARDUINOS INDEPENDIENTES VÍA WEB SERIAL API
+// Arduino 1: Turbina 1 (Tarjeta ArUco 0)
+// Arduino 2: Turbina 2 (Tarjeta ArUco 1)
+// ==========================================
+let arduino1Port = null;
+let arduino1Writer = null;
+let arduino1UltimoComando = '';
+
+let arduino2Port = null;
+let arduino2Writer = null;
+let arduino2UltimoComando = '';
 
 async function conectarArduinoAutomatico() {
   if (!("serial" in navigator)) {
     console.warn("Navegador no soporta Web Serial API");
     return;
   }
-  if (arduinoPort && arduinoWriter) return;
-  try {
-    arduinoPort = await navigator.serial.requestPort();
-    await arduinoPort.open({ baudRate: 9600 });
-    const textEncoder = new TextEncoderStream();
-    textEncoder.readable.pipeTo(arduinoPort.writable);
-    arduinoWriter = textEncoder.writable.getWriter();
-    console.log("✓ Arduino conectado con éxito vía USB (Control de 2 Servos)");
-    enviarComandoArduino('STOP');
-  } catch (err) {
-    console.warn("Conexión con Arduino no establecida:", err);
+
+  // Conectar Arduino 1 si no está conectado
+  if (!arduino1Writer) {
+    try {
+      alert("Selecciona el puerto USB de ARDUINO 1 (Turbina 1 - Tarjeta ArUco #0)");
+      arduino1Port = await navigator.serial.requestPort();
+      await arduino1Port.open({ baudRate: 9600 });
+      const textEncoder1 = new TextEncoderStream();
+      textEncoder1.readable.pipeTo(arduino1Port.writable);
+      arduino1Writer = textEncoder1.writable.getWriter();
+      console.log("✓ Arduino 1 (Turbina 1) conectado con éxito");
+      await enviarComandoArduino1('STOP');
+    } catch (err) {
+      console.warn("Arduino 1 no conectado:", err);
+    }
+  }
+
+  // Conectar Arduino 2 si no está conectado
+  if (!arduino2Writer) {
+    try {
+      alert("Selecciona el puerto USB de ARDUINO 2 (Turbina 2 - Tarjeta ArUco #1)");
+      arduino2Port = await navigator.serial.requestPort();
+      await arduino2Port.open({ baudRate: 9600 });
+      const textEncoder2 = new TextEncoderStream();
+      textEncoder2.readable.pipeTo(arduino2Port.writable);
+      arduino2Writer = textEncoder2.writable.getWriter();
+      console.log("✓ Arduino 2 (Turbina 2) conectado con éxito");
+      await enviarComandoArduino2('STOP');
+    } catch (err) {
+      console.warn("Arduino 2 no conectado:", err);
+    }
   }
 }
 
-async function enviarComandoArduino(cmd) {
-  if (arduinoWriter && cmd !== arduinoUltimoComando) {
+async function enviarComandoArduino1(cmd) {
+  if (arduino1Writer && cmd !== arduino1UltimoComando) {
     try {
-      arduinoUltimoComando = cmd;
-      await arduinoWriter.write(cmd + '\n');
+      arduino1UltimoComando = cmd;
+      await arduino1Writer.write(cmd + '\n');
     } catch (err) {
-      console.warn("Error enviando comando a Arduino:", err);
+      console.warn("Error enviando comando a Arduino 1:", err);
     }
+  }
+}
+
+async function enviarComandoArduino2(cmd) {
+  if (arduino2Writer && cmd !== arduino2UltimoComando) {
+    try {
+      arduino2UltimoComando = cmd;
+      await arduino2Writer.write(cmd + '\n');
+    } catch (err) {
+      console.warn("Error enviando comando a Arduino 2:", err);
+    }
+  }
+}
+
+// Envío unificado compatible tanto para 2 Arduinos independientes como para 1 solo Arduino
+async function enviarComandoArduino(cmd) {
+  if (cmd === 'STOP') {
+    await enviarComandoArduino1('STOP');
+    await enviarComandoArduino2('STOP');
+    return;
+  }
+
+  // Si viene "val1,val2" (ejemplo: "65,30")
+  if (cmd.includes(',')) {
+    const parts = cmd.split(',');
+    await enviarComandoArduino1(parts[0]);
+    await enviarComandoArduino2(parts[1]);
+  } else {
+    // Si viene un solo valor, lo mandamos a Arduino 1
+    await enviarComandoArduino1(cmd);
   }
 }
 
