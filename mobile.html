@@ -3,15 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Control de Escaneo Tangible ArUco - Descarbonización</title>
-  <!-- Fuente tipográfica moderna -->
+  <title>Cámara Cenital ArUco - Descarbonización V4</title>
+  <!-- Tipografía moderna -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <!-- Librería PeerJS para conexión directa PC <-> Móvil -->
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  
+  <!-- PeerJS para conexión con el PC -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <!-- Librería rápida para lector de cámara QR / marcadores digitales -->
-  <script src="https://unpkg.com/html5-qrcode"></script>
+  
+  <!-- Librería js-aruco2: detección nativa de marcadores ArUco a 30 FPS -->
+  <script src="https://cdn.jsdelivr.net/npm/js-aruco2@1.0.3/dist/aruco.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/js-aruco2@1.0.3/dist/cv.min.js"></script>
+
   <style>
     :root {
       --bg-dark: #070d18;
@@ -31,27 +35,28 @@
       min-height: 100vh;
       display: flex;
       flex-direction: column;
-      padding: 16px;
+      padding: 12px;
       overflow-x: hidden;
     }
+
     header {
       text-align: center;
-      margin-bottom: 20px;
-      padding-bottom: 12px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
       border-bottom: 1px solid var(--border-color);
     }
     .badge-status {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       font-weight: 700;
       color: #38bdf8;
       background: rgba(6, 182, 212, 0.12);
       border: 1px solid rgba(6, 182, 212, 0.3);
-      padding: 4px 10px;
+      padding: 3px 10px;
       border-radius: 9999px;
-      margin-bottom: 8px;
+      margin-bottom: 4px;
     }
     .status-dot {
       width: 8px;
@@ -60,357 +65,454 @@
       background: #eab308;
     }
     .status-dot.connected { background: var(--accent-green); }
-    h1 { font-size: 1.25rem; font-weight: 800; }
-    p.sub { font-size: 0.82rem; color: var(--text-muted); margin-top: 4px; }
+    h1 { font-size: 1.1rem; font-weight: 800; letter-spacing: -0.3px; }
+    p.sub { font-size: 0.75rem; color: var(--text-muted); }
 
-    /* Slots de países */
-    .slots-container {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      margin-bottom: 20px;
+    /* Visor de Cámara Cenital */
+    .cam-container {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      max-height: 48vh;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid rgba(6, 182, 212, 0.4);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      background: #000;
+      margin-bottom: 10px;
     }
-    .country-slot {
+    video#cam-feed {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    canvas#cam-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    canvas#cam-proc {
+      display: none;
+    }
+
+    /* Grid de Estado de las 2 Turbinas Físicas */
+    .turbines-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .t-slot {
       background: var(--bg-card);
       border: 1.5px dashed var(--border-color);
-      border-radius: 14px;
-      padding: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      transition: all 0.25s ease;
-    }
-    .country-slot.active-slot {
-      border-color: var(--accent-cyan);
-      box-shadow: 0 0 15px rgba(6, 182, 212, 0.2);
-    }
-    .country-slot.filled {
-      border-style: solid;
-      border-color: var(--accent-green);
-      background: rgba(16, 185, 129, 0.08);
-    }
-    .slot-info {
+      border-radius: 12px;
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
       gap: 2px;
+      transition: all 0.25s ease;
     }
-    .slot-label {
+    .t-slot.detected-t1 {
+      border-style: solid;
+      border-color: var(--accent-green);
+      background: rgba(16, 185, 129, 0.12);
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.25);
+    }
+    .t-slot.detected-t2 {
+      border-style: solid;
+      border-color: var(--accent-cyan);
+      background: rgba(6, 182, 212, 0.12);
+      box-shadow: 0 0 16px rgba(6, 182, 212, 0.25);
+    }
+    .t-tag-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .t-num {
       font-size: 0.72rem;
       font-weight: 800;
-      color: var(--text-muted);
       text-transform: uppercase;
-      letter-spacing: 0.5px;
     }
-    .slot-value {
-      font-size: 1.1rem;
+    .t-id-badge {
+      font-size: 0.65rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
+    }
+    .t-country-name {
+      font-size: 0.95rem;
       font-weight: 800;
       color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .slot-zone {
-      font-size: 0.75rem;
-      color: var(--accent-cyan);
-    }
-    .btn-scan {
-      background: linear-gradient(135deg, #0284c7, #0369a1);
-      color: white;
-      border: none;
-      padding: 10px 16px;
-      border-radius: 10px;
-      font-weight: 700;
-      font-size: 0.85rem;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);
-      flex-shrink: 0;
-    }
-    .btn-scan.btn-p2 {
-      background: linear-gradient(135deg, #f97316, #ea580c);
-      box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3);
+    .t-zone-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
     }
 
-    /* Botón Iniciar Carrera en el Celular */
+    /* Botón Iniciar Carrera */
     #btn-start-race {
-      margin-top: auto;
+      width: 100%;
       background: linear-gradient(135deg, #10b981, #059669);
       color: white;
       border: none;
-      padding: 18px;
-      border-radius: 14px;
+      padding: 14px;
+      border-radius: 12px;
+      font-size: 0.95rem;
       font-weight: 800;
-      font-size: 1.1rem;
+      font-family: inherit;
+      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4);
       cursor: pointer;
-      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35);
       display: none;
-      width: 100%;
-      text-align: center;
-      transition: all 0.2s ease;
-      letter-spacing: 0.3px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 4px;
     }
     #btn-start-race:active {
       transform: scale(0.98);
     }
 
-    /* Pantalla modal de la cámara */
-    #scanner-overlay {
+    /* Avisos y toast */
+    .toast {
       position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.95);
-      z-index: 100;
-      display: none;
-      flex-direction: column;
-      padding: 16px;
-    }
-    .scanner-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-    }
-    .scanner-header h2 { font-size: 1.1rem; font-weight: 700; }
-    .btn-close-scanner {
-      background: rgba(255, 255, 255, 0.1);
-      border: none;
-      color: white;
-      font-size: 1.5rem;
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      cursor: pointer;
-    }
-    #reader {
-      width: 100%;
-      flex: 1;
-      border-radius: 14px;
-      overflow: hidden;
-      border: 2px solid var(--accent-cyan);
-    }
-    .scanner-tip {
-      text-align: center;
-      font-size: 0.85rem;
-      color: var(--text-muted);
-      margin-top: 14px;
-    }
-
-    .scan-toast {
-      position: fixed;
-      bottom: 24px;
+      bottom: 20px;
       left: 50%;
       transform: translateX(-50%);
-      background: #10b981;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--accent-green);
       color: white;
-      padding: 10px 20px;
-      border-radius: 9999px;
+      padding: 8px 16px;
+      border-radius: 30px;
+      font-size: 0.75rem;
       font-weight: 700;
-      font-size: 0.9rem;
-      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
       display: none;
-      z-index: 200;
+      z-index: 1000;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
     }
   </style>
 </head>
 <body>
+
   <header>
     <div class="badge-status">
-      <span id="conn-dot" class="status-dot"></span>
-      <span id="conn-text">Conectando con PC...</span>
+      <div class="status-dot" id="peer-status-dot"></div>
+      <span id="peer-status-text">Conectando con PC...</span>
     </div>
-    <h1>Escanear Países (Tarjetas ArUco)</h1>
-    <p class="sub">Apunta la cámara a las tarjetas de América para seleccionarlos</p>
+    <h1>📷 Visor Cenital ArUco (V4)</h1>
+    <p class="sub">Apunta al mapa A2 con las 2 turbinas físicas</p>
   </header>
 
-  <div class="slots-container">
-    <!-- Slot País 1 -->
-    <div id="slot-1" class="country-slot">
-      <div class="slot-info">
-        <span class="slot-label">País 1</span>
-        <span id="slot-1-name" class="slot-value">Sin seleccionar</span>
-        <span id="slot-1-zone" class="slot-zone">Toca el botón para escanear</span>
+  <!-- Contenedor del video cenital -->
+  <div class="cam-container">
+    <video id="cam-feed" playsinline autoplay muted></video>
+    <canvas id="cam-overlay"></canvas>
+    <canvas id="cam-proc"></canvas>
+  </div>
+
+  <!-- Slots de las Turbinas -->
+  <div class="turbines-grid">
+    <div class="t-slot" id="slot-t1">
+      <div class="t-tag-row">
+        <span class="t-num" style="color: var(--accent-green);">Turbina 1</span>
+        <span class="t-id-badge">ArUco #0</span>
       </div>
-      <button id="btn-scan-1" class="btn-scan">
-        <span>📷</span> Escanear
-      </button>
+      <div class="t-country-name" id="name-t1">Coloca en el mapa...</div>
+      <div class="t-zone-label" id="zone-t1">Zona: Esperando</div>
     </div>
 
-    <!-- Slot País 2 -->
-    <div id="slot-2" class="country-slot">
-      <div class="slot-info">
-        <span class="slot-label">País 2</span>
-        <span id="slot-2-name" class="slot-value">Sin seleccionar</span>
-        <span id="slot-2-zone" class="slot-zone">Toca el botón para escanear</span>
+    <div class="t-slot" id="slot-t2">
+      <div class="t-tag-row">
+        <span class="t-num" style="color: var(--accent-cyan);">Turbina 2</span>
+        <span class="t-id-badge">ArUco #1</span>
       </div>
-      <button id="btn-scan-2" class="btn-scan btn-p2">
-        <span>📷</span> Escanear
-      </button>
+      <div class="t-country-name" id="name-t2">Coloca en el mapa...</div>
+      <div class="t-zone-label" id="zone-t2">Zona: Esperando</div>
     </div>
   </div>
 
-  <!-- Botón visible en el celular para iniciar la carrera -->
+  <!-- Botón Iniciar Carrera -->
   <button id="btn-start-race">
-    ▶ Iniciar Carrera Comparativa
+    <span>▶</span> Iniciar Carrera en Turbinas
   </button>
 
-  <div id="scan-toast" class="scan-toast">✓ ¡País Detectado!</div>
-
-  <!-- Visor de Cámara Fullscreen -->
-  <div id="scanner-overlay">
-    <div class="scanner-header">
-      <h2 id="scanner-target-title">Escaneando País 1...</h2>
-      <button id="btn-close-camera" class="btn-close-scanner">&times;</button>
-    </div>
-    <div id="reader"></div>
-    <p class="scanner-tip">
-      Apunta a la tarjeta ArUco del país en <strong>Norteamérica</strong>, <strong>Centroamérica</strong> o <strong>Sudamérica</strong>.
-    </p>
-  </div>
+  <div class="toast" id="toast-msg"></div>
 
   <script>
+    // Parámetros PeerJS desde URL
     const urlParams = new URLSearchParams(window.location.search);
-    const targetRoomId = urlParams.get('room');
+    const hostPeerId = urlParams.get('id');
+
+    const statusDot = document.getElementById('peer-status-dot');
+    const statusText = document.getElementById('peer-status-text');
+    const btnStartRace = document.getElementById('btn-start-race');
+
+    const video = document.getElementById('cam-feed');
+    const overlay = document.getElementById('cam-overlay');
+    const proc = document.getElementById('cam-proc');
+    const overlayCtx = overlay.getContext('2d');
+    const procCtx = proc.getContext('2d', { willReadFrequently: true });
+
+    const slotT1 = document.getElementById('slot-t1');
+    const nameT1 = document.getElementById('name-t1');
+    const zoneT1 = document.getElementById('zone-t1');
+
+    const slotT2 = document.getElementById('slot-t2');
+    const nameT2 = document.getElementById('name-t2');
+    const zoneT2 = document.getElementById('zone-t2');
+
+    // IDs de ArUco para cada turbina física (generados en chev.me/arucogen)
+    const ID_TURBINA_1 = 0;
+    const ID_TURBINA_2 = 1;
+
+    let detector = null;
+    try {
+      detector = new AR.Detector();
+    } catch(e) {
+      console.warn("Fallo inicializando AR.Detector:", e);
+    }
 
     let peer = null;
     let conn = null;
-    let currentScanningTarget = 1;
-    let html5QrCode = null;
-    let pais1Seleccionado = null;
-    let pais2Seleccionado = null;
 
-    // Normalizador amigable de países en español con clave canónica en inglés para los datos
-    const PAISES_MAP = {
-      'argentina': { key: 'Argentina', name: 'Argentina', zone: 'Sudamérica', flag: 'ar' },
-      'bolivia': { key: 'Bolivia', name: 'Bolivia', zone: 'Sudamérica', flag: 'bo' },
-      'brazil': { key: 'Brazil', name: 'Brasil', zone: 'Sudamérica', flag: 'br' },
-      'brasil': { key: 'Brazil', name: 'Brasil', zone: 'Sudamérica', flag: 'br' },
-      'canada': { key: 'Canada', name: 'Canadá', zone: 'Norteamérica', flag: 'ca' },
-      'chile': { key: 'Chile', name: 'Chile', zone: 'Sudamérica', flag: 'cl' },
-      'colombia': { key: 'Colombia', name: 'Colombia', zone: 'Sudamérica', flag: 'co' },
-      'costa rica': { key: 'Costa Rica', name: 'Costa Rica', zone: 'Centroamérica y Caribe', flag: 'cr' },
-      'cuba': { key: 'Cuba', name: 'Cuba', zone: 'Centroamérica y Caribe', flag: 'cu' },
-      'ecuador': { key: 'Ecuador', name: 'Ecuador', zone: 'Sudamérica', flag: 'ec' },
-      'guatemala': { key: 'Guatemala', name: 'Guatemala', zone: 'Centroamérica y Caribe', flag: 'gt' },
-      'honduras': { key: 'Honduras', name: 'Honduras', zone: 'Centroamérica y Caribe', flag: 'hn' },
-      'mexico': { key: 'Mexico', name: 'México', zone: 'Norteamérica', flag: 'mx' },
-      'nicaragua': { key: 'Nicaragua', name: 'Nicaragua', zone: 'Centroamérica y Caribe', flag: 'ni' },
-      'panama': { key: 'Panama', name: 'Panamá', zone: 'Centroamérica y Caribe', flag: 'pa' },
-      'paraguay': { key: 'Paraguay', name: 'Paraguay', zone: 'Sudamérica', flag: 'py' },
-      'peru': { key: 'Peru', name: 'Perú', zone: 'Sudamérica', flag: 'pe' },
-      'united states': { key: 'United States', name: 'Estados Unidos', zone: 'Norteamérica', flag: 'us' },
-      'estados unidos': { key: 'United States', name: 'Estados Unidos', zone: 'Norteamérica', flag: 'us' },
-      'uruguay': { key: 'Uruguay', name: 'Uruguay', zone: 'Sudamérica', flag: 'uy' },
-      'venezuela': { key: 'Venezuela', name: 'Venezuela', zone: 'Sudamérica', flag: 've' }
-    };
+    let pais1Actual = null;
+    let pais2Actual = null;
 
-    // Inicializar conexión PeerJS con el computador
-    if (targetRoomId) {
+    // 1. Conexión PeerJS con la pantalla del computador
+    if (hostPeerId) {
       peer = new Peer();
-      peer.on('open', (id) => {
-        conn = peer.connect(targetRoomId);
+      peer.on('open', (myId) => {
+        conn = peer.connect(hostPeerId);
         conn.on('open', () => {
-          document.getElementById('conn-dot').classList.add('connected');
-          document.getElementById('conn-text').textContent = 'Conectado a Pantalla PC';
-          if (navigator.vibrate) navigator.vibrate(100);
+          statusDot.classList.add('connected');
+          statusText.textContent = "Conectado al PC";
+          mostrarToast("✓ Enlazado con la pantalla central");
         });
-        conn.on('error', (err) => {
-          document.getElementById('conn-text').textContent = 'Error de conexión';
+        conn.on('close', () => {
+          statusDot.classList.remove('connected');
+          statusText.textContent = "Desconectado";
         });
       });
     } else {
-      document.getElementById('conn-text').textContent = 'Modo Local (Sin ID de sala)';
+      statusText.textContent = "Modo Local Autónomo";
     }
 
-    // Botones de Escanear
-    document.getElementById('btn-scan-1').addEventListener('click', () => abrirCamara(1));
-    document.getElementById('btn-scan-2').addEventListener('click', () => abrirCamara(2));
-    document.getElementById('btn-close-camera').addEventListener('click', cerrarCamara);
-
-    function abrirCamara(target) {
-      currentScanningTarget = target;
-      document.getElementById('scanner-target-title').textContent = `Escaneando País ${target}...`;
-      document.getElementById('scanner-overlay').style.display = 'flex';
-
-      if (!html5QrCode) {
-        html5QrCode = new Html5Qrcode("reader");
-      }
-
-      html5QrCode.start(
-        { facingMode: "environment" },
-        { fps: 15, qrbox: { width: 220, height: 220 } },
-        onScanSuccess
-      ).catch(err => {
-        alert("No se pudo acceder a la cámara: " + err);
-        cerrarCamara();
-      });
-    }
-
-    function cerrarCamara() {
-      if (html5QrCode) {
-        html5QrCode.stop().then(() => {
-          document.getElementById('scanner-overlay').style.display = 'none';
-        }).catch(() => {
-          document.getElementById('scanner-overlay').style.display = 'none';
+    // 2. Iniciar Cámara Web
+    async function iniciarCamara() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 640 },
+            height: { ideal: 480 }
+          },
+          audio: false
         });
+        video.srcObject = stream;
+        video.onloadedmetadata = () => {
+          video.play();
+          ajustarCanvas();
+          requestAnimationFrame(procesarFrame);
+        };
+      } catch (err) {
+        alert("Error de cámara: " + err.message + "\nSi estás en HTTP, usa un túnel HTTPS o habilita la IP en flags.");
+      }
+    }
+
+    function ajustarCanvas() {
+      const w = video.videoWidth || 640;
+      const h = video.videoHeight || 480;
+      overlay.width = w;
+      overlay.height = h;
+      proc.width = Math.min(w, 480);
+      proc.height = Math.round(proc.width * (h / w));
+    }
+
+    // 3. Mapeo de Posición Cenital sobre la Base A2 de América
+    // Relativo a la orientación del pliego A2:
+    // Norteamérica (arriba), Centroamérica (medio), Sudamérica (abajo)
+    function resolverPaisPorPosicion(relX, relY) {
+      if (relY < 0.38) {
+        // Franja Norte
+        if (relX < 0.45) return { key: 'United States', name: 'Estados Unidos', zone: 'Norteamérica' };
+        if (relX < 0.85) return { key: 'Canada', name: 'Canadá', zone: 'Norteamérica' };
+        return { key: 'Mexico', name: 'México', zone: 'Norteamérica' };
+      } else if (relY < 0.62) {
+        // Franja Centro
+        if (relX < 0.40) return { key: 'Costa Rica', name: 'Costa Rica', zone: 'Centroamérica & Caribe' };
+        if (relX < 0.70) return { key: 'Panama', name: 'Panamá', zone: 'Centroamérica & Caribe' };
+        return { key: 'Dominican Republic', name: 'Rep. Dominicana', zone: 'Centroamérica & Caribe' };
       } else {
-        document.getElementById('scanner-overlay').style.display = 'none';
-      }
-    }
-
-    function onScanSuccess(decodedText) {
-      const limpio = decodedText.trim().toLowerCase();
-      let match = null;
-      for (const [key, val] of Object.entries(PAISES_MAP)) {
-        if (limpio.includes(key)) {
-          match = { ...val };
-          break;
-        }
-      }
-
-      if (match) {
-        if (navigator.vibrate) navigator.vibrate([80, 50, 80]);
-        cerrarCamara();
-        mostrarToast(`✓ Detectado: ${match.name}`);
-
-        if (currentScanningTarget === 1) {
-          pais1Seleccionado = match;
-          document.getElementById('slot-1-name').textContent = match.name;
-          document.getElementById('slot-1-zone').textContent = match.zone;
-          document.getElementById('slot-1').classList.add('filled');
-          enviarAlPC({ type: 'SELECT_COUNTRY_1', country: match });
+        // Franja Sur
+        if (relX < 0.45) {
+          return relY > 0.82 
+            ? { key: 'Chile', name: 'Chile', zone: 'Sudamérica' }
+            : { key: 'Peru', name: 'Perú', zone: 'Sudamérica' };
         } else {
-          pais2Seleccionado = match;
-          document.getElementById('slot-2-name').textContent = match.name;
-          document.getElementById('slot-2-zone').textContent = match.zone;
-          document.getElementById('slot-2').classList.add('filled');
-          enviarAlPC({ type: 'SELECT_COUNTRY_2', country: match });
-        }
-
-        // Si ambos están seleccionados, revelar el botón de Iniciar Carrera en el celular
-        if (pais1Seleccionado && pais2Seleccionado) {
-          document.getElementById('btn-start-race').style.display = 'block';
+          return relY < 0.80
+            ? { key: 'Brazil', name: 'Brasil', zone: 'Sudamérica' }
+            : { key: 'Argentina', name: 'Argentina', zone: 'Sudamérica' };
         }
       }
     }
 
-    function enviarAlPC(payload) {
+    // 4. Bucle de Procesamiento de Visión
+    function procesarFrame() {
+      if (video.readyState === video.HAVE_ENOUGH_DATA && detector) {
+        const pw = proc.width;
+        const ph = proc.height;
+        const ow = overlay.width;
+        const oh = overlay.height;
+
+        procCtx.drawImage(video, 0, 0, pw, ph);
+        const imgData = procCtx.getImageData(0, 0, pw, ph);
+
+        let markers = [];
+        try {
+          markers = detector.detect(imgData);
+        } catch(e) {}
+
+        overlayCtx.clearRect(0, 0, ow, oh);
+        dibujarGuiasMapa(ow, oh);
+
+        const scaleX = ow / pw;
+        const scaleY = oh / ph;
+
+        let t1Visto = false;
+        let t2Visto = false;
+
+        markers.forEach(marker => {
+          let cx = 0, cy = 0;
+          for (let i = 0; i < 4; i++) {
+            cx += marker.corners[i].x;
+            cy += marker.corners[i].y;
+          }
+          cx = (cx / 4) * scaleX;
+          cy = (cy / 4) * scaleY;
+
+          const relX = cx / ow;
+          const relY = cy / oh;
+          const paisDetectado = resolverPaisPorPosicion(relX, relY);
+
+          // Contorno ArUco
+          overlayCtx.beginPath();
+          overlayCtx.moveTo(marker.corners[0].x * scaleX, marker.corners[0].y * scaleY);
+          for (let i = 1; i < 4; i++) {
+            overlayCtx.lineTo(marker.corners[i].x * scaleX, marker.corners[i].y * scaleY);
+          }
+          overlayCtx.closePath();
+
+          let color = "#e2e8f0";
+          let label = `ID ${marker.id}`;
+
+          if (marker.id === ID_TURBINA_1) {
+            t1Visto = true;
+            color = "#10b981";
+            label = `TURBINA 1: ${paisDetectado.name}`;
+            
+            slotT1.classList.add('detected-t1');
+            nameT1.textContent = paisDetectado.name;
+            zoneT1.textContent = `📍 ${paisDetectado.zone}`;
+
+            if (!pais1Actual || pais1Actual.key !== paisDetectado.key) {
+              pais1Actual = paisDetectado;
+              enviarAlPC({ type: 'SELECT_COUNTRY_1', country: paisDetectado });
+              if (navigator.vibrate) navigator.vibrate(50);
+            }
+          } else if (marker.id === ID_TURBINA_2) {
+            t2Visto = true;
+            color = "#06b6d4";
+            label = `TURBINA 2: ${paisDetectado.name}`;
+
+            slotT2.classList.add('detected-t2');
+            nameT2.textContent = paisDetectado.name;
+            zoneT2.textContent = `📍 ${paisDetectado.zone}`;
+
+            if (!pais2Actual || pais2Actual.key !== paisDetectado.key) {
+              pais2Actual = paisDetectado;
+              enviarAlPC({ type: 'SELECT_COUNTRY_2', country: paisDetectado });
+              if (navigator.vibrate) navigator.vibrate(50);
+            }
+          }
+
+          overlayCtx.lineWidth = 4;
+          overlayCtx.strokeStyle = color;
+          overlayCtx.stroke();
+
+          // Centro
+          overlayCtx.beginPath();
+          overlayCtx.arc(cx, cy, 6, 0, Math.PI * 2);
+          overlayCtx.fillStyle = color;
+          overlayCtx.fill();
+
+          // Texto
+          overlayCtx.font = "bold 13px 'Plus Jakarta Sans', sans-serif";
+          overlayCtx.fillStyle = color;
+          overlayCtx.fillText(label, cx + 10, cy - 8);
+        });
+
+        // Mostrar botón de inicio si ambas turbinas están sobre algún país
+        if (pais1Actual && pais2Actual) {
+          btnStartRace.style.display = "flex";
+        }
+      }
+      requestAnimationFrame(procesarFrame);
+    }
+
+    // Dibuja las líneas de zonas de América en la vista de cámara
+    function dibujarGuiasMapa(w, h) {
+      overlayCtx.save();
+      overlayCtx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+      overlayCtx.lineWidth = 1;
+      overlayCtx.setLineDash([6, 6]);
+
+      overlayCtx.beginPath();
+      overlayCtx.moveTo(0, h * 0.38);
+      overlayCtx.lineTo(w, h * 0.38);
+
+      overlayCtx.moveTo(0, h * 0.62);
+      overlayCtx.lineTo(w, h * 0.62);
+      overlayCtx.stroke();
+
+      overlayCtx.font = "10px 'Plus Jakarta Sans', sans-serif";
+      overlayCtx.fillStyle = "rgba(255, 255, 255, 0.3)";
+      overlayCtx.fillText("NORTEAMÉRICA", 10, 20);
+      overlayCtx.fillText("CENTROAMÉRICA", 10, h * 0.38 + 18);
+      overlayCtx.fillText("SUDAMÉRICA", 10, h * 0.62 + 18);
+      overlayCtx.restore();
+    }
+
+    function enviarAlPC(msg) {
       if (conn && conn.open) {
-        conn.send(payload);
+        conn.send(msg);
       }
     }
 
-    // Botón Iniciar Carrera en el Celular
-    document.getElementById('btn-start-race').addEventListener('click', () => {
+    // Botón Iniciar Carrera
+    btnStartRace.addEventListener('click', () => {
       enviarAlPC({ type: 'START_RACE' });
-      if (navigator.vibrate) navigator.vibrate([100, 80, 100]);
-      mostrarToast('🚀 ¡Carrera iniciada!');
+      if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+      mostrarToast('🚀 ¡Carrera iniciada en Arduino!');
     });
 
-    function mostrarToast(msg) {
-      const toast = document.getElementById('scan-toast');
-      toast.textContent = msg;
+    function mostrarToast(txt) {
+      const toast = document.getElementById('toast-msg');
+      toast.textContent = txt;
       toast.style.display = 'block';
       setTimeout(() => { toast.style.display = 'none'; }, 2500);
     }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      iniciarCamara();
+    });
   </script>
 </body>
 </html>
