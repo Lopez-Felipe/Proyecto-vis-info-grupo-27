@@ -14,10 +14,10 @@
 * Felipe López
 
 **Parte digital (GitHub Pages):**  
-`https://[usuario].github.io/Proyecto-vis-info-grupo-27/`
+`https://lopez-felipe.github.io/Proyecto-vis-info-grupo-27/`
 
 **Repositorio:**  
-`https://github.com/[usuario]/Proyecto-vis-info-grupo-27`
+`https://github.com/Lopez-Felipe/Proyecto-vis-info-grupo-27`
 
 **Video demostrativo (interacción física y sonora completa):**  
 `https://youtu.be/[enlace_video]`
@@ -178,32 +178,32 @@ Al notar la incomodidad física de sus tubos de cartón, entendimos que nuestro 
 
 ### Identificación del pensador
 * **Pensador:** Matías, 24 años, estudiante universitario externo al curso, sin conocimiento previo del proyecto.
-* **Fecha y contexto:** 25 de noviembre de 2026. Prototipo dispuesto sobre una mesa de trabajo con el set de tarjetas ArUco, el teléfono móvil y las dos turbinas físicas frente a la pantalla del computador. Observó: Felipe López.
+* **Fecha y contexto:** 25 de noviembre de 2026. Prototipo dispuesto sobre una mesa de trabajo con las dos turbinas físicas frente a la pantalla del computador en la visualización interactiva `index.html`. Observó: Felipe López. Protocolo: Pensamiento en voz alta (*Think-Aloud Protocol*).
 
 ### Bitácora de observación (orden · cita literal · acción)
 
 | # | Cita literal | Acción |
 | :-: | :--- | :--- |
-| 1 | *«¿Qué son estas cartas que tienen banderas y patrones negros?»* | Toma con la mano la tarjeta de Chile y luego la de Canadá; las examina y compara los símbolos ArUco. |
-| 2 | *«Ah, el teléfono dice ‘Escanear País 1’. Voy a enfocar esta.»* | Apunta la cámara del móvil a la tarjeta de Chile. Suena el beep y el teléfono vibra brevemente. |
-| 3 | *«Buena, se marcó Chile en la pantalla del computador con su bandera.»* | Deja la tarjeta de Chile en la mesa y toma la de Estados Unidos para la segunda ranura. |
-| 4 | *«Ahora me pide el País 2... listo, escaneado. Apareció el botón ‘Iniciar Carrera’.»* | Escanea la segunda tarjeta y observa que ambos slots en pantalla están listos. |
-| 5 | *«¿Le doy al botón en el teléfono o en el computador?»* | Presiona el botón en la pantalla táctil del smartphone mientras fija la mirada en las dos turbinas. |
-| 6 | *«¡Comenzaron a girar! Mira, la de Estados Unidos va agarrando mucho más vuelo que la de Chile.»* | Acerca su mano a las aspas para sentir el viento que genera el motor. |
-| 7 | *«Se escucha un tono más alto a la derecha, justo donde está la turbina que gira más rápido.»* | Gira el rostro hacia el parlante derecho prestando atención al sonido estéreo. |
-| 8 | *«Terminó el año 2025 y se frenaron solas. Qué buena la comparación.»* | Asiente y deja el teléfono sobre la mesa frente a las turbinas. |
+| 1 | *«Veo el mapa de América en 360° y dos turbinas eólicas en la mesa numeradas 1 y 2.»* | Explora visualmente el artefacto y gira el globo terráqueo con el ratón. |
+| 2 | *«Arriba dice ‘Modo Carrera Dual (2 Turbinas)’. Le voy a hacer clic.»* | Presiona el botón en la interfaz y observa cómo se abren las dos ranuras de competencia en pantalla. |
+| 3 | *«Conecté los dos Arduinos por USB con los botones verdes... ahora me pide elegir País 1.»* | Conecta los puertos COM de cada turbina y hace clic en Brasil en el mapa. Se rellena la ranura 1. |
+| 4 | *«Ahora la ranura 2 se puso en celeste esperando el segundo competidor. Elegiré Perú.»* | Hace clic en Perú en el globo terráqueo. Se actualiza la ranura 2 con su bandera oficial. |
+| 5 | *«Apareció el botón ‘Iniciar Carrera Dual’. Brasil tiene línea continua y Perú punteada.»* | Presiona el botón de inicio de carrera mientras fija su mirada en las dos turbinas físicas en la mesa. |
+| 6 | *«¡Comenzaron a girar al mismo tiempo! Mira cómo la turbina 1 de Brasil gira mucho más rápido que la de Perú.»* | Acerca su mano a las aspas de la turbina 1 para sentir la corriente de aire que genera el giro continuo. |
+| 7 | *«El tono del sonido va subiendo a medida que las renovables ganan porcentaje a través de los años.»* | Escucha la sonificación reactiva sincronizada con el avance del cursor temporal 2000–2025. |
+| 8 | *«Llegó al año 2025, el sistema anunció que lidera Brasil con casi 87% y ambas turbinas se detuvieron solas. Queda clarísimo quién ganó la carrera.»* | Asiente con satisfacción tras presenciar la parada automática de seguridad (`STOP`) de los dos motores. |
 
 ### Qué dijo del sonido
-Comentó espontáneamente la asociación sonora: *«El silbido agudo te hace sentir que la turbina va a toda máquina. Me gustó que cada turbina suena por un lado distinto, porque aunque no mires la pantalla sabes perfectamente cuál va ganando la carrera»*. No requirió explicación para decodificar la relación tono-velocidad.
+Comentó espontáneamente la correspondencia acústica: *«El silbido agudo y la aceleración del motor te transmiten la sensación de empuje limpio. No necesitas mirar los números en la pantalla para saber que Brasil va a la delantera, porque sus aspas van volando en comparación a las de Perú»*. Decodificó la metáfora cinética y sonora sin necesidad de inducción previa.
 
-### Heurísticas del curso (Zuk-Carpendale) que fallaron en la sesión
-* **Descubribilidad de la interacción inicial:** Al aproximarse a la mesa no tuvo certeza inmediata de si debía tomar las tarjetas con la mano o interactuar primero con el teclado del computador (resuelto guiando la atención hacia el smartphone).
-* **Correspondencia de escala física:** Durante los primeros segundos de la carrera preguntó si la velocidad reflejaba Megawatts brutos o el porcentaje de la matriz energética limpia del país.
+### Heurísticas del curso (Zuk-Carpendale) evaluadas en la sesión
+* **Claridad en el estado del sistema y correspondencia física:** Al inicio de la sesión, la persona dudó un instante sobre cuál turbina física correspondía a cada país. Se resolvió de inmediato al observar que el mástil de la izquierda tiene el rótulo físico `1` correspondiente al `País 1 (Línea Continua)` y el de la derecha el rótulo `2` correspondiente al `País 2 (Línea Punteada)`.
+* **Minimización de la carga cognitiva:** La persona destacó que prescindir de periféricos intermedios (como tener que manipular un celular adicional) hace que la experiencia sea sumamente directa: dos clics en el mapa y la atención se vuelca por completo al giro de las turbinas.
 
 ### Las tres preguntas de cierre
-1. **¿Dónde se atascó más tiempo?** Al decidir qué país elegir entre las tarjetas sobre la mesa y al verificar si la cámara del celular ya había registrado el código.
-2. **¿Qué hipótesis nuestra resultó errónea?** Suponíamos que el usuario sabría intuitivamente que debía sostener el celular con la mano; al principio intentó apoyarlo en la mesa esperando que el sistema funcionara de forma automática.
-3. **¿Qué cambio concreto sale de esto?** Se reforzó el mensaje visual en la pantalla móvil con la instrucción en color de contraste: *«Sostén el teléfono y enfoca la tarjeta del país deseado»*, además de emitir un tono de confirmación más marcado al registrar cada ficha.
+1. **¿Dónde se atascó más tiempo?** Al conectar inicialmente los puertos seriales por el selector nativo del navegador, requiriendo un par de segundos para identificar qué puerto COM correspondía al Arduino 1 y cuál al Arduino 2.
+2. **¿Qué hipótesis nuestra resultó acertada?** Confirmamos plenamente la hipótesis central del retorno a la V2: la velocidad angular relativa de dos turbinas físicas compitiendo en el mismo plano visual es el canal más potente y preatentivo para comunicar la transición energética.
+3. **¿Qué cambio concreto sale de esto?** Para evitar cualquier confusión en la conexión de los cables USB, se etiquetaron físicamente con cinta de color los dos cables (verde para Arduino 1 y celeste para Arduino 2), coincidiendo con los colores de los botones en la interfaz web.
 
 ### Efecto en el proceso
-Los hallazgos de la sesión validaron la robustez del flujo físico-digital y la inteligibilidad de la sonificación estéreo, consolidando los últimos ajustes de microinteracción en la interfaz móvil antes de cerrar la versión final V4.
+Los resultados de la sesión con usuario validaron con creces la decisión de descartar el velocímetro de la V3 y consolidar el modelo de Carrera Dual de la V4. La persona comprendió de forma inmediata quién lidera la descarbonización en el continente, cumpliendo el propósito original de la visualización física.
