@@ -12,9 +12,6 @@
   <!-- D3.js y TopoJSON para renderizado de mapas con zoom y arrastre -->
   <script src="https://d3js.org/d3.v7.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-  <!-- PeerJS y Generador QR para conexión con el Celular -->
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
   <div class="app-layout">
@@ -395,27 +392,6 @@
         <div id="action-feedback" class="action-feedback" style="display: none;"></div>
       </div>
     </aside>
-  </div>
-
-  <!-- Modal Código QR para enlazar celular -->
-  <div id="mobile-qr-modal" class="qr-modal-overlay" style="display: none;">
-    <div class="qr-modal-card">
-      <div class="qr-modal-header">
-        <h3>📱 Conectar Celular con Cámara</h3>
-        <button id="btn-close-qr-modal" class="btn-close-qr">&times;</button>
-      </div>
-      <p class="qr-desc">Escanea este código QR con la cámara de tu celular para abrir el escáner de los mapas impresos:</p>
-      <div class="qr-code-box">
-        <div id="qrcode-canvas"></div>
-      </div>
-      <div class="qr-link-direct">
-        <span class="qr-url-hint">O abre en tu navegador móvil:</span>
-        <a id="qr-direct-link" href="#" target="_blank">Enlace Directo</a>
-      </div>
-      <div id="qr-status-indicator" class="qr-status">
-        <span class="qr-pulse-dot"></span> Esperando escaneo del celular...
-      </div>
-    </div>
   </div>
 
   <script src="flags_data.js"></script>
