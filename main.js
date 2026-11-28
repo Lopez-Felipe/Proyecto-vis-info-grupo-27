@@ -488,9 +488,12 @@ async function renderMap() {
   const container = document.getElementById('map-container');
   if (!container) return;
   container.innerHTML = '';
-  const width = container.clientWidth || 800;
-  const height = container.clientHeight || 700;
-  const initialScale = Math.min(width, height) * 0.45;
+  
+  // Garantizar dimensiones válidas incluso antes de calcular reflow completo
+  const rect = container.getBoundingClientRect();
+  const width = rect.width || container.clientWidth || 600;
+  const height = rect.height || container.clientHeight || 600;
+  const initialScale = Math.min(width, height) * 0.44;
   const initialRotation = [75, -10, 0];
   let currentScale = initialScale;
 
@@ -504,6 +507,8 @@ async function renderMap() {
 
   const svg = d3.select('#map-container')
     .append('svg')
+    .attr('width', '100%')
+    .attr('height', '100%')
     .attr('viewBox', `0 0 ${width} ${height}`)
     .attr('preserveAspectRatio', 'xMidYMid meet');
 
@@ -742,21 +747,23 @@ async function selectCountry(countryName, element) {
   prepareChartPreview();
 }
 
-btnBackToIntro.addEventListener('click', () => {
-  if (chartAnimationId) {
-    cancelAnimationFrame(chartAnimationId);
-    chartAnimationId = null;
-  }
-  stopSonification();
-  enviarComandoArduino('STOP');
-  selectedCountry = null;
-  d3.selectAll('.country').classed('country-selected', false);
-  if (headerCountryBadge) headerCountryBadge.style.display = 'none';
-  viewCountrySelected.classList.remove('active');
-  viewDualCompare.style.display = 'none';
-  viewIntro.classList.add('active');
-  actionFeedback.style.display = 'none';
-});
+if (btnBackToIntro) {
+  btnBackToIntro.addEventListener('click', () => {
+    if (chartAnimationId) {
+      cancelAnimationFrame(chartAnimationId);
+      chartAnimationId = null;
+    }
+    stopSonification();
+    enviarComandoArduino('STOP');
+    selectedCountry = null;
+    d3.selectAll('.country').classed('country-selected', false);
+    if (headerCountryBadge) headerCountryBadge.style.display = 'none';
+    viewCountrySelected.classList.remove('active');
+    viewDualCompare.style.display = 'none';
+    viewIntro.classList.add('active');
+    actionFeedback.style.display = 'none';
+  });
+}
 
 if (soundIndicator) {
   soundIndicator.addEventListener('click', () => {
@@ -767,10 +774,13 @@ if (soundIndicator) {
   });
 }
 
-btnSelectOptions.addEventListener('click', () => {
-  const isHidden = optionsPanel.style.display === 'none';
-  optionsPanel.style.display = isHidden ? 'flex' : 'none';
-});
+if (btnSelectOptions) {
+  btnSelectOptions.addEventListener('click', () => {
+    if (!optionsPanel) return;
+    const isHidden = optionsPanel.style.display === 'none';
+    optionsPanel.style.display = isHidden ? 'flex' : 'none';
+  });
+}
 
 if (checkMacroUnified) {
   checkMacroUnified.addEventListener('change', () => {
@@ -791,13 +801,17 @@ document.querySelectorAll('input[name="metric-type"]').forEach((radio) => {
   });
 });
 
-btnStart.addEventListener('click', () => {
-  startChartRace();
-});
+if (btnStart) {
+  btnStart.addEventListener('click', () => {
+    startChartRace();
+  });
+}
 
-btnReplay.addEventListener('click', () => {
-  startChartRace();
-});
+if (btnReplay) {
+  btnReplay.addEventListener('click', () => {
+    startChartRace();
+  });
+}
 
 // Preparar gráfico individual
 function prepareChartPreview() {
