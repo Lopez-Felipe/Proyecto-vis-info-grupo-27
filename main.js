@@ -70,15 +70,20 @@ const ISO_BANDERAS = {
 
 // Zonas Geográficas de las Américas clasificadas en las 3 macro-regiones
 const ZONAS_GEOGRAFICAS = {
+  // 1. América del Norte (Gama Cálida / Anaranjados y Ámbar)
   'Canada': { zona: 'Norteamérica', color: '#ea580c', border: '#fdba74' },
   'United States': { zona: 'Norteamérica', color: '#f97316', border: '#fcd34d' },
   'Mexico': { zona: 'Norteamérica', color: '#c2410c', border: '#fb923c' },
+
+  // 2. Centroamérica y el Caribe (Gama Verde / Esmeralda y Menta)
   'Guatemala': { zona: 'Centroamérica y Caribe', color: '#16a34a', border: '#86efac' },
   'Honduras': { zona: 'Centroamérica y Caribe', color: '#15803d', border: '#4ade80' },
   'Nicaragua': { zona: 'Centroamérica y Caribe', color: '#059669', border: '#6ee7b7' },
   'Costa Rica': { zona: 'Centroamérica y Caribe', color: '#10b981', border: '#a7f3d0' },
   'Panama': { zona: 'Centroamérica y Caribe', color: '#047857', border: '#34d399' },
   'Cuba': { zona: 'Centroamérica y Caribe', color: '#65a30d', border: '#bef264' },
+
+  // 3. América del Sur (Gama Azul / Zafiro y Celeste)
   'Colombia': { zona: 'Sudamérica', color: '#0284c7', border: '#7dd3fc' },
   'Venezuela': { zona: 'Sudamérica', color: '#0369a1', border: '#38bdf8' },
   'Ecuador': { zona: 'Sudamérica', color: '#0ea5e9', border: '#bae6fd' },
@@ -91,7 +96,7 @@ const ZONAS_GEOGRAFICAS = {
   'Uruguay': { zona: 'Sudamérica', color: '#1d4ed8', border: '#60a5fa' }
 };
 
-// Configuración de fuentes energéticas
+// Paleta cromática semántica para fuentes individuales (Normativa del curso)
 const FUENTES_CONFIG = {
   'Renewables': { label: 'Renovables (Total)', color: '#10b981', type: 'macro' },
   'Fossil': { label: 'Fósiles (Total)', color: '#ef4444', type: 'macro' },
@@ -105,7 +110,7 @@ const FUENTES_CONFIG = {
   'Other fossil': { label: 'Otros Fósiles', color: '#e11d48', type: 'individual', category: 'fos' }
 };
 
-// Función auxiliar para obtener la bandera en Base64
+// Función auxiliar para obtener la bandera en base64 de forma 100% segura
 function obtenerBanderaSrc(countryName) {
   const iso = ISO_BANDERAS[countryName];
   if (iso && typeof FLAGS_BASE64 !== 'undefined' && FLAGS_BASE64[iso]) {
@@ -114,165 +119,7 @@ function obtenerBanderaSrc(countryName) {
   return '';
 }
 
-// ==========================================
-// CONEXIÓN DIRECTA A ARDUINO (Web Serial API)
-// Envía comandos "P1,P2" para 2 Servomotores (Aerogeneradores)
-// ==========================================
-// CONTROL DE 2 ARDUINOS INDEPENDIENTES VÍA WEB SERIAL API
-// Arduino 1: Turbina 1 (Tarjeta ArUco 0)
-// Arduino 2: Turbina 2 (Tarjeta ArUco 1)
-// ==========================================
-let arduino1Port = null;
-let arduino1Writer = null;
-let arduino1UltimoComando = '';
-
-let arduino2Port = null;
-let arduino2Writer = null;
-let arduino2UltimoComando = '';
-
-let ranuraSeleccionActiva = 1; // 1 = País 1, 2 = País 2
-
-const btnToggleCarreraDual = document.getElementById('btn-toggle-carrera-dual');
-if (btnToggleCarreraDual) {
-  btnToggleCarreraDual.addEventListener('click', () => {
-    activarModoComparacionDual();
-  });
-}
-
-if (pcSlot1) {
-  pcSlot1.addEventListener('click', (e) => {
-    if (e.target.id === 'btn-conectar-arduino-1') return;
-    ranuraSeleccionActiva = 1;
-    pcSlot1.style.borderColor = '#10b981';
-    pcSlot2.style.borderColor = 'rgba(255, 255, 255, 0.1)';
-  });
-}
-
-if (pcSlot2) {
-  pcSlot2.addEventListener('click', (e) => {
-    if (e.target.id === 'btn-conectar-arduino-2') return;
-    ranuraSeleccionActiva = 2;
-    pcSlot2.style.borderColor = '#06b6d4';
-    pcSlot1.style.borderColor = 'rgba(255, 255, 255, 0.1)';
-  });
-}
-
-const btnConectarArduino1 = document.getElementById('btn-conectar-arduino-1');
-const btnConectarArduino2 = document.getElementById('btn-conectar-arduino-2');
-
-if (btnConectarArduino1) {
-  btnConectarArduino1.addEventListener('click', async () => {
-    await conectarArduino1();
-    if (arduino1Writer) {
-      btnConectarArduino1.textContent = '✓ Arduino 1 Conectado';
-      btnConectarArduino1.style.background = '#10b981';
-      btnConectarArduino1.style.color = '#ffffff';
-      verificarYNotificarArduinosAlCelular();
-    }
-  });
-}
-
-if (btnConectarArduino2) {
-  btnConectarArduino2.addEventListener('click', async () => {
-    await conectarArduino2();
-    if (arduino2Writer) {
-      btnConectarArduino2.textContent = '✓ Arduino 2 Conectado';
-      btnConectarArduino2.style.background = '#06b6d4';
-      btnConectarArduino2.style.color = '#ffffff';
-      verificarYNotificarArduinosAlCelular();
-    }
-  });
-}
-
-function verificarYNotificarArduinosAlCelular() {
-  if (arduino1Writer && arduino2Writer) {
-    if (peerConnection && peerConnection.open) {
-      peerConnection.send({ type: 'ARDUINOS_READY' });
-      console.log("✓ Ambos Arduinos conectados. Notificación enviada al celular");
-    }
-  }
-}
-
-// Conexión limpia y directa de Arduino 1 (Sin alerts bloqueantes)
-async function conectarArduino1() {
-  if (!("serial" in navigator) || arduino1Writer) return;
-  try {
-    arduino1Port = await navigator.serial.requestPort();
-    await arduino1Port.open({ baudRate: 9600 });
-    const textEncoder1 = new TextEncoderStream();
-    textEncoder1.readable.pipeTo(arduino1Port.writable);
-    arduino1Writer = textEncoder1.writable.getWriter();
-    console.log("✓ Arduino 1 (Turbina 1 - ArUco #0) conectado");
-    await enviarComandoArduino1('STOP');
-  } catch (err) {
-    console.warn("Arduino 1 no seleccionado:", err);
-  }
-}
-
-// Conexión limpia y directa de Arduino 2 (Sin alerts bloqueantes)
-async function conectarArduino2() {
-  if (!("serial" in navigator) || arduino2Writer) return;
-  try {
-    arduino2Port = await navigator.serial.requestPort();
-    await arduino2Port.open({ baudRate: 9600 });
-    const textEncoder2 = new TextEncoderStream();
-    textEncoder2.readable.pipeTo(arduino2Port.writable);
-    arduino2Writer = textEncoder2.writable.getWriter();
-    console.log("✓ Arduino 2 (Turbina 2 - ArUco #1) conectado");
-    await enviarComandoArduino2('STOP');
-  } catch (err) {
-    console.warn("Arduino 2 no seleccionado:", err);
-  }
-}
-
-async function conectarArduinoAutomatico() {
-  if (!("serial" in navigator)) return;
-  if (!arduino1Writer) await conectarArduino1();
-  if (!arduino2Writer) await conectarArduino2();
-}
-
-async function enviarComandoArduino1(cmd) {
-  if (arduino1Writer && cmd !== arduino1UltimoComando) {
-    try {
-      arduino1UltimoComando = cmd;
-      await arduino1Writer.write(cmd + '\n');
-    } catch (err) {
-      console.warn("Error enviando comando a Arduino 1:", err);
-    }
-  }
-}
-
-async function enviarComandoArduino2(cmd) {
-  if (arduino2Writer && cmd !== arduino2UltimoComando) {
-    try {
-      arduino2UltimoComando = cmd;
-      await arduino2Writer.write(cmd + '\n');
-    } catch (err) {
-      console.warn("Error enviando comando a Arduino 2:", err);
-    }
-  }
-}
-
-// Envío unificado compatible tanto para 2 Arduinos independientes como para 1 solo Arduino
-async function enviarComandoArduino(cmd) {
-  if (cmd === 'STOP') {
-    await enviarComandoArduino1('STOP');
-    await enviarComandoArduino2('STOP');
-    return;
-  }
-
-  // Si viene "val1,val2" (ejemplo: "65,30")
-  if (cmd.includes(',')) {
-    const parts = cmd.split(',');
-    await enviarComandoArduino1(parts[0]);
-    await enviarComandoArduino2(parts[1]);
-  } else {
-    // Si viene un solo valor, lo mandamos a Arduino 1
-    await enviarComandoArduino1(cmd);
-  }
-}
-
-// Top 5 Transición
+// Top 5 de transición (2000 vs Último año disponible)
 const TOP5_MAYOR = [
   { country: 'Nicaragua', start_year: 2000, end_year: 2024, start_share: 21.5, end_share: 62.4, diff: 40.9 },
   { country: 'Guatemala', start_year: 2000, end_year: 2024, start_share: 50.2, end_share: 68.3, diff: 18.2 },
@@ -289,7 +136,7 @@ const TOP5_MENOR = [
   { country: 'Brazil', start_year: 2000, end_year: 2025, start_share: 89.5, end_share: 86.9, diff: -2.6 }
 ];
 
-// Top 5 Generación
+// Top 5 de Generación Eléctrica
 const TOP5_GIGANTES_GEN = [
   { country: 'United States', year: 2025, gen: 4519.8 },
   { country: 'Brazil', year: 2025, gen: 763.7 },
@@ -306,25 +153,27 @@ const TOP5_MENORES_GEN = [
   { country: 'Panama', year: 2024, gen: 13.4 }
 ];
 
-// Estado global
+// Estado global de datos y visualización
 let energyData = {};
 let selectedCountry = null;
 let chartAnimationId = null;
-let currentMetric = 'gen';
+let currentMetric = 'gen'; // 'gen' (TWh) o 'share' (%)
 let isAudioEnabled = true;
 
-// Estado modo comparativo
+// Estado del Modo Comparativo Celular (Tangible)
 let compareCountry1 = null;
 let compareCountry2 = null;
 let compareAnimationId = null;
 let peerInstance = null;
 let peerConnection = null;
+let currentPeerRoomId = null;
 
-// Audio
+// Web Audio API para Sonificación Acústica
 let audioCtx = null;
 let masterGain = null;
 let baseCarrierOsc = null;
 let carrierGain = null;
+let isAudioRunning = false;
 let smoothFreq = 220;
 let targetFreq = 220;
 
@@ -348,6 +197,7 @@ function startSonification() {
   initAudio();
   if (!audioCtx || !masterGain) return;
   stopSonification();
+  isAudioRunning = true;
   const now = audioCtx.currentTime;
   baseCarrierOsc = audioCtx.createOscillator();
   carrierGain = audioCtx.createGain();
@@ -372,6 +222,7 @@ function updateSonification(renewShare) {
 }
 
 function stopSonification() {
+  isAudioRunning = false;
   if (baseCarrierOsc) {
     try {
       baseCarrierOsc.stop();
@@ -402,6 +253,7 @@ const btnBackToIntro = document.getElementById('btn-back-to-intro');
 const actionFeedback = document.getElementById('action-feedback');
 const tooltip = document.getElementById('map-tooltip');
 
+// Elementos Top Generación y Top Transición
 const btnShowTopGen = document.getElementById('btn-show-top-gen');
 const topGenContainer = document.getElementById('top-gen-container');
 const tabGenGigantes = document.getElementById('tab-gen-gigantes');
@@ -414,6 +266,7 @@ const tabTopMayor = document.getElementById('tab-top-mayor');
 const tabTopMenor = document.getElementById('tab-top-menor');
 const top5List = document.getElementById('top5-list');
 
+// Elementos Chart Individual
 const chartTitle = document.getElementById('chart-title');
 const chartPlaceholder = document.getElementById('chart-placeholder');
 const chartContainer = document.getElementById('chart-container');
@@ -424,11 +277,101 @@ const playbackStatus = document.getElementById('playback-status');
 const btnReplay = document.getElementById('btn-replay');
 const soundIndicator = document.getElementById('sound-indicator');
 
+// Elementos Modo Comparativo Dual (Carrera Dual)
+let arduino1Port = null;
+let arduino1Writer = null;
+let arduino1UltimoComando = '';
+
+let arduino2Port = null;
+let arduino2Writer = null;
+let arduino2UltimoComando = '';
+
+let ranuraSeleccionActiva = 1; // 1 = País 1, 2 = País 2
+
+const btnToggleCarreraDual = document.getElementById('btn-toggle-carrera-dual');
+const btnConectarArduino1 = document.getElementById('btn-conectar-arduino-1');
+const btnConectarArduino2 = document.getElementById('btn-conectar-arduino-2');
+
+async function conectarArduino1() {
+  if (!("serial" in navigator) || arduino1Writer) return;
+  try {
+    arduino1Port = await navigator.serial.requestPort();
+    await arduino1Port.open({ baudRate: 9600 });
+    const textEncoder = new TextEncoderStream();
+    textEncoder.readable.pipeTo(arduino1Port.writable);
+    arduino1Writer = textEncoder.writable.getWriter();
+    console.log("✓ Arduino 1 (Turbina 1) conectado");
+    if (btnConectarArduino1) {
+      btnConectarArduino1.textContent = '✓ Arduino 1 Conectado';
+      btnConectarArduino1.style.background = '#10b981';
+      btnConectarArduino1.style.color = '#ffffff';
+    }
+    await enviarComandoArduino1('STOP');
+  } catch (err) {
+    console.warn("Arduino 1 no seleccionado:", err);
+  }
+}
+
+async function conectarArduino2() {
+  if (!("serial" in navigator) || arduino2Writer) return;
+  try {
+    arduino2Port = await navigator.serial.requestPort();
+    await arduino2Port.open({ baudRate: 9600 });
+    const textEncoder = new TextEncoderStream();
+    textEncoder.readable.pipeTo(arduino2Port.writable);
+    arduino2Writer = textEncoder.writable.getWriter();
+    console.log("✓ Arduino 2 (Turbina 2) conectado");
+    if (btnConectarArduino2) {
+      btnConectarArduino2.textContent = '✓ Arduino 2 Conectado';
+      btnConectarArduino2.style.background = '#06b6d4';
+      btnConectarArduino2.style.color = '#ffffff';
+    }
+    await enviarComandoArduino2('STOP');
+  } catch (err) {
+    console.warn("Arduino 2 no seleccionado:", err);
+  }
+}
+
+async function enviarComandoArduino1(cmd) {
+  if (arduino1Writer && cmd !== arduino1UltimoComando) {
+    try {
+      arduino1UltimoComando = cmd;
+      await arduino1Writer.write(cmd + '\n');
+    } catch (err) {}
+  }
+}
+
+async function enviarComandoArduino2(cmd) {
+  if (arduino2Writer && cmd !== arduino2UltimoComando) {
+    try {
+      arduino2UltimoComando = cmd;
+      await arduino2Writer.write(cmd + '\n');
+    } catch (err) {}
+  }
+}
+
+async function enviarComandoArduino(cmd) {
+  if (cmd === 'STOP') {
+    await enviarComandoArduino1('STOP');
+    await enviarComandoArduino2('STOP');
+    return;
+  }
+  if (cmd.includes(',')) {
+    const parts = cmd.split(',');
+    await enviarComandoArduino1(parts[0]);
+    await enviarComandoArduino2(parts[1]);
+  } else {
+    await enviarComandoArduino1(cmd);
+  }
+}
+
+// Elementos Modo Comparativo Dual (Celular Tangible)
 const btnOpenMobileModal = document.getElementById('btn-open-mobile-modal');
 const mobileQrModal = document.getElementById('mobile-qr-modal');
 const btnCloseQrModal = document.getElementById('btn-close-qr-modal');
 const qrcodeCanvas = document.getElementById('qrcode-canvas');
 const qrDirectLink = document.getElementById('qr-direct-link');
+const qrStatusIndicator = document.getElementById('qr-status-indicator');
 
 const pcSlot1 = document.getElementById('pc-slot-1');
 const pcSlot2 = document.getElementById('pc-slot-2');
@@ -449,25 +392,13 @@ const comparePlaybackStatus = document.getElementById('compare-playback-status')
 const compareYearBadge = document.getElementById('compare-year-badge');
 const btnReplayCompare = document.getElementById('btn-replay-compare');
 
-// Normalizador canónico de nombres
+// Normalizador de nombres de países
 function normalizarNombre(nombre) {
   if (!nombre) return '';
   const n = nombre.trim();
-  const lower = n.toLowerCase();
-  
-  if (lower === 'united states' || lower === 'estados unidos' || lower === 'usa' || lower === 'united states of america') return 'United States';
-  if (lower === 'brazil' || lower === 'brasil') return 'Brazil';
-  if (lower === 'canada' || lower === 'canadá') return 'Canada';
-  if (lower === 'mexico' || lower === 'méxico') return 'Mexico';
-  if (lower === 'panama' || lower === 'panamá') return 'Panama';
-  if (lower === 'peru' || lower === 'perú') return 'Peru';
-  if (lower === 'bolivia' || lower.includes('bolivia')) return 'Bolivia';
-  if (lower === 'venezuela' || lower.includes('venezuela')) return 'Venezuela';
-  if (lower === 'costa rica') return 'Costa Rica';
-  
-  for (const p of PAISES_PRINCIPALES) {
-    if (p.toLowerCase() === lower) return p;
-  }
+  if (n === 'United States of America' || n === 'USA' || n === 'United States') return 'United States';
+  if (n === 'Bolivia, Plurinational State of' || n === 'Bolivia (Plurinational State of)') return 'Bolivia';
+  if (n === 'Venezuela, Bolivarian Republic of' || n === 'Venezuela (Bolivarian Republic of)') return 'Venezuela';
   return n;
 }
 
@@ -483,17 +414,14 @@ async function loadEnergyData() {
   }
 }
 
-// Renderizado del globo terráqueo interactivo
+// ==========================================
+// RENDERIZADO DEL MAPA INTERACTIVO (GLOBO)
+// ==========================================
 async function renderMap() {
   const container = document.getElementById('map-container');
-  if (!container) return;
-  container.innerHTML = '';
-  
-  // Garantizar dimensiones válidas incluso antes de calcular reflow completo
-  const rect = container.getBoundingClientRect();
-  const width = rect.width || container.clientWidth || 600;
-  const height = rect.height || container.clientHeight || 600;
-  const initialScale = Math.min(width, height) * 0.44;
+  const width = container.clientWidth || 800;
+  const height = container.clientHeight || 700;
+  const initialScale = Math.min(width, height) * 0.45;
   const initialRotation = [75, -10, 0];
   let currentScale = initialScale;
 
@@ -507,13 +435,12 @@ async function renderMap() {
 
   const svg = d3.select('#map-container')
     .append('svg')
-    .attr('width', '100%')
-    .attr('height', '100%')
     .attr('viewBox', `0 0 ${width} ${height}`)
     .attr('preserveAspectRatio', 'xMidYMid meet');
 
   const defs = svg.append('defs');
 
+  // Gradiente esférico
   const globeGradient = defs.append('radialGradient')
     .attr('id', 'globe-shading')
     .attr('cx', '45%')
@@ -555,6 +482,7 @@ async function renderMap() {
     }
   }
 
+  // Interacción de Arrastre 360°
   let dragStartPos = null;
   let dragStartRotation = null;
   const drag = d3.drag()
@@ -573,6 +501,7 @@ async function renderMap() {
       updateGlobe();
     });
 
+  // Zoom
   const zoom = d3.zoom()
     .scaleExtent([0.5, 4.0])
     .on('zoom', (event) => {
@@ -584,34 +513,24 @@ async function renderMap() {
   svg.call(drag);
   svg.call(zoom);
 
-  const btnZoomIn = document.getElementById('btn-zoom-in');
-  if (btnZoomIn) {
-    btnZoomIn.addEventListener('click', () => {
-      projection.scale(projection.scale() * 1.3);
-      updateGlobe();
-    });
-  }
+  document.getElementById('btn-zoom-in').addEventListener('click', () => {
+    projection.scale(projection.scale() * 1.3);
+    updateGlobe();
+  });
 
-  const btnZoomOut = document.getElementById('btn-zoom-out');
-  if (btnZoomOut) {
-    btnZoomOut.addEventListener('click', () => {
-      projection.scale(projection.scale() * 0.77);
-      updateGlobe();
-    });
-  }
+  document.getElementById('btn-zoom-out').addEventListener('click', () => {
+    projection.scale(projection.scale() * 0.77);
+    updateGlobe();
+  });
 
-  const btnResetView = document.getElementById('btn-reset-view');
-  if (btnResetView) {
-    btnResetView.addEventListener('click', () => {
-      projection.scale(initialScale);
-      projection.rotate([...initialRotation]);
-      updateGlobe();
-    });
-  }
+  document.getElementById('btn-reset-view').addEventListener('click', () => {
+    projection.scale(initialScale);
+    projection.rotate([...initialRotation]);
+    updateGlobe();
+  });
 
   try {
-    const res = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
-    const worldData = await res.json();
+    const worldData = await d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
     const countries = topojson.feature(worldData, worldData.objects.countries).features;
 
     countriesPaths = g.selectAll('path.country')
@@ -674,14 +593,14 @@ async function renderMap() {
         const countryName = normalizarNombre(d.properties.name);
         if (!PAISES_PRINCIPALES.includes(countryName)) return;
 
-        // Si estamos en modo comparación dual (V3):
+        // Si el Modo Carrera Dual está abierto en pantalla:
         if (viewDualCompare && viewDualCompare.style.display !== 'none') {
           if (ranuraSeleccionActiva === 1) {
             compareCountry1 = countryName;
             actualizarSlotUI(1, countryName);
-            ranuraSeleccionActiva = 2; // Pasar automáticamente a esperar el País 2
-            pcSlot2.style.borderColor = '#06b6d4';
-            pcSlot1.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+            ranuraSeleccionActiva = 2; // Pasar a esperar País 2
+            if (pcSlot2) pcSlot2.style.borderColor = '#06b6d4';
+            if (pcSlot1) pcSlot1.style.borderColor = 'rgba(255, 255, 255, 0.1)';
           } else {
             compareCountry2 = countryName;
             actualizarSlotUI(2, countryName);
@@ -698,8 +617,10 @@ async function renderMap() {
   }
 }
 
-// Selección de país individual
-async function selectCountry(countryName, element) {
+// ==========================================
+// SELECCIÓN DE PAÍS INDIVIDUAL
+// ==========================================
+function selectCountry(countryName, element) {
   selectedCountry = countryName;
 
   if (chartAnimationId) {
@@ -707,6 +628,7 @@ async function selectCountry(countryName, element) {
     chartAnimationId = null;
   }
 
+  // Resaltado en mapa
   d3.selectAll('.country').classed('country-selected', false);
   if (element) {
     d3.select(element).classed('country-selected', true);
@@ -719,6 +641,7 @@ async function selectCountry(countryName, element) {
   const displayName = NOMBRES_ESP[countryName] || countryName;
   selectedCountryNameEl.textContent = displayName;
 
+  // Actualizar bandera en el header
   const flagSrc = obtenerBanderaSrc(countryName);
   if (selectedCountryFlagEl) {
     if (flagSrc) {
@@ -739,6 +662,7 @@ async function selectCountry(countryName, element) {
 
   if (headerCountryBadge) headerCountryBadge.style.display = 'block';
 
+  // Ocultar modo dual si estuviera activo
   viewDualCompare.style.display = 'none';
   viewIntro.classList.remove('active');
   viewCountrySelected.classList.add('active');
@@ -747,24 +671,23 @@ async function selectCountry(countryName, element) {
   prepareChartPreview();
 }
 
-if (btnBackToIntro) {
-  btnBackToIntro.addEventListener('click', () => {
-    if (chartAnimationId) {
-      cancelAnimationFrame(chartAnimationId);
-      chartAnimationId = null;
-    }
-    stopSonification();
-    enviarComandoArduino('STOP');
-    selectedCountry = null;
-    d3.selectAll('.country').classed('country-selected', false);
-    if (headerCountryBadge) headerCountryBadge.style.display = 'none';
-    viewCountrySelected.classList.remove('active');
-    viewDualCompare.style.display = 'none';
-    viewIntro.classList.add('active');
-    actionFeedback.style.display = 'none';
-  });
-}
+// Volver al modo introductorio
+btnBackToIntro.addEventListener('click', () => {
+  if (chartAnimationId) {
+    cancelAnimationFrame(chartAnimationId);
+    chartAnimationId = null;
+  }
+  stopSonification();
+  selectedCountry = null;
+  d3.selectAll('.country').classed('country-selected', false);
+  if (headerCountryBadge) headerCountryBadge.style.display = 'none';
+  viewCountrySelected.classList.remove('active');
+  viewDualCompare.style.display = 'none';
+  viewIntro.classList.add('active');
+  actionFeedback.style.display = 'none';
+});
 
+// Toggle sonido
 if (soundIndicator) {
   soundIndicator.addEventListener('click', () => {
     isAudioEnabled = !isAudioEnabled;
@@ -774,13 +697,10 @@ if (soundIndicator) {
   });
 }
 
-if (btnSelectOptions) {
-  btnSelectOptions.addEventListener('click', () => {
-    if (!optionsPanel) return;
-    const isHidden = optionsPanel.style.display === 'none';
-    optionsPanel.style.display = isHidden ? 'flex' : 'none';
-  });
-}
+btnSelectOptions.addEventListener('click', () => {
+  const isHidden = optionsPanel.style.display === 'none';
+  optionsPanel.style.display = isHidden ? 'flex' : 'none';
+});
 
 if (checkMacroUnified) {
   checkMacroUnified.addEventListener('change', () => {
@@ -801,19 +721,15 @@ document.querySelectorAll('input[name="metric-type"]').forEach((radio) => {
   });
 });
 
-if (btnStart) {
-  btnStart.addEventListener('click', () => {
-    startChartRace();
-  });
-}
+btnStart.addEventListener('click', () => {
+  startChartRace();
+});
 
-if (btnReplay) {
-  btnReplay.addEventListener('click', () => {
-    startChartRace();
-  });
-}
+btnReplay.addEventListener('click', () => {
+  startChartRace();
+});
 
-// Preparar gráfico individual
+// Preparar gráfico estático previo a animación individual
 function prepareChartPreview() {
   if (!selectedCountry || !energyData[selectedCountry]) return;
   const countryData = energyData[selectedCountry];
@@ -1027,7 +943,9 @@ function prepareChartPreview() {
   });
 }
 
-// Gráfico dinámico individual
+// ==========================================
+// GRÁFICO DINÁMICO INDIVIDUAL: REVELACIÓN FLUIDA
+// ==========================================
 function startChartRace() {
   if (!selectedCountry || !energyData[selectedCountry]) {
     alert('No hay datos energéticos disponibles para ' + selectedCountry);
@@ -1269,10 +1187,6 @@ function startChartRace() {
     const currentRenShare = (countryData.sources && countryData.sources['Renewables'] && countryData.sources['Renewables'].share[idx]) || (countryData.renew_share && countryData.renew_share[idx]) || 0;
     updateSonification(currentRenShare);
 
-    // Si Arduino está conectado, enviamos al servo 1
-    const p1Val = Math.round(currentRenShare);
-    enviarComandoArduino(`${p1Val},0`);
-
     playbackProgress.style.width = `${progress * 100}%`;
 
     if (progress < 1) {
@@ -1281,7 +1195,6 @@ function startChartRace() {
       playbackStatus.textContent = 'Carrera completada ✓';
       chartAnimationId = null;
       stopSonification();
-      enviarComandoArduino('STOP');
     }
   }
 
@@ -1292,26 +1205,18 @@ function startChartRace() {
 // MODO COMPARACIÓN TANGIBLE (CELULAR + 2 RANURAS)
 // ==========================================
 
+// Inicializar conexión PeerJS para que el celular se enlace
 function initPeerConnection() {
-  if (peerInstance && !peerInstance.destroyed) return;
+  if (peerInstance) return;
 
-  const peerConfig = {
-    debug: 1,
-    config: {
-      iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' }
-      ]
-    }
-  };
+  const randomRoom = 'descarbo-' + Math.floor(1000 + Math.random() * 9000);
+  currentPeerRoomId = randomRoom;
 
   try {
-    // Dejar que el servidor de PeerJS asigne un ID único garantizado sin colisiones
-    peerInstance = new Peer(peerConfig);
+    peerInstance = new Peer(randomRoom);
 
     peerInstance.on('open', (id) => {
-      console.log('✓ Servidor PeerJS listo con ID:', id);
+      console.log('✓ Servidor PeerJS listo con ID de sala:', id);
       renderQRCode(id);
     });
 
@@ -1319,6 +1224,7 @@ function initPeerConnection() {
       peerConnection = conn;
       console.log('✓ Celular conectado exitosamente vía WebRTC!');
 
+      // Cerrar modal QR y pasar a la interfaz de doble comparación
       if (mobileQrModal) mobileQrModal.style.display = 'none';
       activarModoComparacionDual();
 
@@ -1339,11 +1245,12 @@ function initPeerConnection() {
   }
 }
 
+// Generar código QR apuntando a mobile.html con ?room=ID
 function renderQRCode(roomId) {
   if (!qrcodeCanvas) return;
   qrcodeCanvas.innerHTML = '';
 
-  const mobileUrl = `${window.location.origin}${window.location.pathname.replace('index.html', '')}mobile.html?id=${roomId}`;
+  const mobileUrl = `${window.location.origin}${window.location.pathname.replace('index.html', '')}mobile.html?room=${roomId}`;
   
   if (qrDirectLink) {
     qrDirectLink.href = mobileUrl;
@@ -1364,6 +1271,7 @@ function renderQRCode(roomId) {
   }
 }
 
+// Botón para abrir modal QR
 if (btnOpenMobileModal) {
   btnOpenMobileModal.addEventListener('click', () => {
     initPeerConnection();
@@ -1377,9 +1285,49 @@ if (btnCloseQrModal) {
   });
 }
 
-function activarModoComparacionDual() {
-  if (mobileQrModal) mobileQrModal.style.display = 'none';
+// Botón para activar Modo Carrera Dual directamente en la web
+if (btnToggleCarreraDual) {
+  btnToggleCarreraDual.addEventListener('click', () => {
+    activarModoComparacionDual();
+  });
+}
 
+// Botones para conectar Arduino 1 y Arduino 2
+if (btnConectarArduino1) {
+  btnConectarArduino1.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    await conectarArduino1();
+  });
+}
+
+if (btnConectarArduino2) {
+  btnConectarArduino2.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    await conectarArduino2();
+  });
+}
+
+// Clic en las ranuras para elegir qué país seleccionar en el mapa
+if (pcSlot1) {
+  pcSlot1.addEventListener('click', (e) => {
+    if (e.target.id === 'btn-conectar-arduino-1') return;
+    ranuraSeleccionActiva = 1;
+    pcSlot1.style.borderColor = '#10b981';
+    if (pcSlot2) pcSlot2.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+  });
+}
+
+if (pcSlot2) {
+  pcSlot2.addEventListener('click', (e) => {
+    if (e.target.id === 'btn-conectar-arduino-2') return;
+    ranuraSeleccionActiva = 2;
+    pcSlot2.style.borderColor = '#06b6d4';
+    if (pcSlot1) pcSlot1.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+  });
+}
+
+// Cambiar la vista de la pantalla del PC al modo de dos ranuras
+function activarModoComparacionDual() {
   viewIntro.classList.remove('active');
   viewCountrySelected.classList.remove('active');
   viewDualCompare.style.display = 'block';
@@ -1394,25 +1342,7 @@ function activarModoComparacionDual() {
   stopSonification();
 }
 
-async function conectarAmbosArduinosSecuencial() {
-  if (!("serial" in navigator)) return;
-  
-  // 1. Selector nativo del navegador para Arduino 1 (se asigna a ID 0)
-  if (!arduino1Writer) {
-    await conectarArduino1();
-  }
-  
-  // 2. Selector nativo del navegador para Arduino 2 (se asigna a ID 1)
-  if (!arduino2Writer) {
-    await conectarArduino2();
-  }
-
-  // Notificar al celular que ambos Arduinos ya están enlazados
-  if (peerConnection && peerConnection.open) {
-    peerConnection.send({ type: 'ARDUINOS_READY' });
-  }
-}
-
+// Volver al mapa individual desde el modo comparativo
 if (btnBackFromCompare) {
   btnBackFromCompare.addEventListener('click', () => {
     if (compareAnimationId) {
@@ -1420,44 +1350,33 @@ if (btnBackFromCompare) {
       compareAnimationId = null;
     }
     stopSonification();
-    enviarComandoArduino('STOP');
     viewDualCompare.style.display = 'none';
     viewIntro.classList.add('active');
   });
 }
 
-// Manejar mensajes entrantes desde el celular
-async function handleMobileMessage(msg) {
+// Manejar los mensajes entrantes desde el celular
+function handleMobileMessage(msg) {
   if (!msg || !msg.type) return;
 
   if (msg.type === 'SELECT_COUNTRY_1') {
-    const rawCountry = (msg.country && msg.country.key) || msg.country;
+    const rawCountry = msg.country.key;
     const countryName = normalizarNombre(rawCountry);
     compareCountry1 = countryName;
     actualizarSlotUI(1, countryName, msg.country.zone);
     verificarListosParaComparar();
-
-    // Si aún no se ha conectado el Arduino 1, pedir puerto USB en el computador
-    if (!arduino1Writer) {
-      await conectarArduino1();
-    }
   } else if (msg.type === 'SELECT_COUNTRY_2') {
-    const rawCountry = (msg.country && msg.country.key) || msg.country;
+    const rawCountry = msg.country.key;
     const countryName = normalizarNombre(rawCountry);
     compareCountry2 = countryName;
     actualizarSlotUI(2, countryName, msg.country.zone);
     verificarListosParaComparar();
-
-    // Si aún no se ha conectado el Arduino 2, pedir puerto USB en el computador
-    if (!arduino2Writer) {
-      await conectarArduino2();
-    }
   } else if (msg.type === 'START_RACE') {
     iniciarCarreraComparativa();
   }
 }
 
-// Actualizar ranura visual de país 1 o 2
+// Actualizar visualmente la ranura del país 1 o país 2
 function actualizarSlotUI(slotNum, countryName, fallbackZone) {
   const espName = NOMBRES_ESP[countryName] || countryName;
   const flagSrc = obtenerBanderaSrc(countryName);
@@ -1471,6 +1390,7 @@ function actualizarSlotUI(slotNum, countryName, fallbackZone) {
     pcFlag1.innerHTML = flagImgHtml;
     pcSlot1.classList.add('slot-filled');
 
+    // Resaltar en el globo terráqueo
     d3.selectAll('.country').filter(function() {
       return d3.select(this).attr('data-name') === countryName;
     }).classed('country-selected', true);
@@ -1486,6 +1406,7 @@ function actualizarSlotUI(slotNum, countryName, fallbackZone) {
   }
 }
 
+// Verificar si ambos países están escaneados para preparar el gráfico
 function verificarListosParaComparar() {
   if (compareCountry1 && compareCountry2) {
     btnStartCompare.style.display = 'inline-flex';
@@ -1494,19 +1415,18 @@ function verificarListosParaComparar() {
 }
 
 if (btnStartCompare) {
-  btnStartCompare.addEventListener('click', async () => {
-    await conectarArduinoAutomatico();
+  btnStartCompare.addEventListener('click', () => {
     iniciarCarreraComparativa();
   });
 }
 
 if (btnReplayCompare) {
-  btnReplayCompare.addEventListener('click', async () => {
-    await conectarArduinoAutomatico();
+  btnReplayCompare.addEventListener('click', () => {
     iniciarCarreraComparativa();
   });
 }
 
+// Preparar vista previa estática del gráfico comparativo dual
 function prepararGraficoComparativoPreview() {
   if (!compareCountry1 || !compareCountry2) return;
   const d1 = energyData[compareCountry1];
@@ -1525,6 +1445,7 @@ function prepararGraficoComparativoPreview() {
   dibujarGraficoComparativoDual(0, false);
 }
 
+// Dibujar la escena comparativa con D3
 function dibujarGraficoComparativoDual(progressPercent, isStaticPreview = true) {
   const d1 = energyData[compareCountry1];
   const d2 = energyData[compareCountry2];
@@ -1552,6 +1473,7 @@ function dibujarGraficoComparativoDual(progressPercent, isStaticPreview = true) 
     .domain([minYear, maxYear])
     .range([0, innerW]);
 
+  // En comparación el eje Y va de 0% a 100% de participación limpia vs fósil
   const yScale = d3.scaleLinear()
     .domain([0, 100])
     .range([innerH, 0]);
@@ -1559,6 +1481,7 @@ function dibujarGraficoComparativoDual(progressPercent, isStaticPreview = true) 
   const g = svg.append('g')
     .attr('transform', `translate(${margin.left},${margin.top})`);
 
+  // Ejes
   const xAxis = d3.axisBottom(xScale).ticks(6).tickFormat(d3.format('d'));
   const yAxis = d3.axisLeft(yScale).ticks(5).tickFormat((d) => `${d}%`);
 
@@ -1594,11 +1517,13 @@ function dibujarGraficoComparativoDual(progressPercent, isStaticPreview = true) 
     .attr('font-weight', '600')
     .text('Participación Renovable vs Fósil (%)');
 
+  // Cuadrícula y línea de referencia del 50%
   g.append('g')
     .attr('class', 'grid')
     .call(d3.axisLeft(yScale).ticks(5).tickSize(-innerW).tickFormat(''))
     .attr('stroke', 'rgba(255,255,255,0.06)');
 
+  // Línea 50%
   g.append('line')
     .attr('x1', 0)
     .attr('x2', innerW)
@@ -1615,12 +1540,14 @@ function dibujarGraficoComparativoDual(progressPercent, isStaticPreview = true) 
     .attr('font-size', '10px')
     .text('50% Umbral de Transición');
 
+  // Valores de los dos países
   const ren1 = (d1.sources && d1.sources['Renewables'] && d1.sources['Renewables'].share) || d1.renew_share || [];
   const fos1 = (d1.sources && d1.sources['Fossil'] && d1.sources['Fossil'].share) || d1.fossil_share || [];
 
   const ren2 = (d2.sources && d2.sources['Renewables'] && d2.sources['Renewables'].share) || d2.renew_share || [];
   const fos2 = (d2.sources && d2.sources['Fossil'] && d2.sources['Fossil'].share) || d2.fossil_share || [];
 
+  // Clip Path animado
   const clipId = `compare-clip-path`;
   svg.append('defs')
     .append('clipPath')
@@ -1634,6 +1561,7 @@ function dibujarGraficoComparativoDual(progressPercent, isStaticPreview = true) 
 
   const chartArea = g.append('g').attr('clip-path', `url(#${clipId})`);
 
+  // Líneas País 1 (Sólidas)
   const lineRen1 = d3.line()
     .x((d, i) => xScale(years[i]))
     .y((d) => yScale(d))
@@ -1661,6 +1589,7 @@ function dibujarGraficoComparativoDual(progressPercent, isStaticPreview = true) 
     .attr('stroke-width', 2.2)
     .attr('stroke-opacity', 0.85);
 
+  // Líneas País 2 (Punteadas / Trazos Distintivos)
   const lineRen2 = d3.line()
     .x((d, i) => xScale(years[i]))
     .y((d) => yScale(d))
@@ -1690,6 +1619,7 @@ function dibujarGraficoComparativoDual(progressPercent, isStaticPreview = true) 
     .attr('stroke-dasharray', '6 3')
     .attr('stroke-opacity', 0.85);
 
+  // Indicador de Cursor
   const currentX = innerW * progressPercent;
   g.append('line')
     .attr('id', 'compare-cursor-line')
@@ -1701,6 +1631,7 @@ function dibujarGraficoComparativoDual(progressPercent, isStaticPreview = true) 
     .attr('x1', currentX)
     .attr('x2', currentX);
 
+  // Guía de puntos finales o actuales
   const idx = Math.min(Math.floor(progressPercent * (years.length - 1)), years.length - 1);
   if (ren1.length > 0) {
     g.append('circle')
@@ -1724,7 +1655,7 @@ function dibujarGraficoComparativoDual(progressPercent, isStaticPreview = true) 
   }
 }
 
-// Iniciar carrera comparativa dual con sincronización a 2 Servos Arduino
+// Iniciar animación fluida de la carrera comparativa dual
 function iniciarCarreraComparativa() {
   if (!compareCountry1 || !compareCountry2) return;
   const d1 = energyData[compareCountry1];
@@ -1744,6 +1675,7 @@ function iniciarCarreraComparativa() {
   document.getElementById('compare-chart-title').textContent = `${esp1} (Sólida) vs ${esp2} (Punteada)`;
 
   dibujarGraficoComparativoDual(0, false);
+
   startSonification();
 
   const duration = 7600;
@@ -1792,6 +1724,7 @@ function iniciarCarreraComparativa() {
     // ==========================================
     enviarComandoArduino(`${share1},${share2}`);
 
+    // Sonificación combinada basada en el promedio o país 1
     const avgRen = (share1 + share2) / 2;
     updateSonification(avgRen);
 
@@ -1809,14 +1742,16 @@ function iniciarCarreraComparativa() {
       comparePlaybackStatus.textContent = `Carrera completada ✓ • ${ganador}`;
       compareAnimationId = null;
       stopSonification();
-      enviarComandoArduino('STOP');
+      enviarComandoArduino('STOP'); // Detener ambas turbinas al finalizar
     }
   }
 
   compareAnimationId = requestAnimationFrame(animateCompare);
 }
 
-// Top 5 Transición
+// ==========================================
+// TOP 5 TRANSICIÓN EN PLANO BASE
+// ==========================================
 function renderTop5(rankingList, isMayor) {
   top5List.innerHTML = '';
   rankingList.forEach((item, index) => {
@@ -1840,7 +1775,9 @@ function renderTop5(rankingList, isMayor) {
   });
 }
 
-// Top 5 Generación
+// ==========================================
+// TOP GENERACIÓN ELÉCTRICA (PESOS PESADOS VS MENORES)
+// ==========================================
 function renderTopGen(rankingList, isGigantes) {
   topGenList.innerHTML = '';
   rankingList.forEach((item, index) => {

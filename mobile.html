@@ -3,22 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Escaneo Cenital ArUco - Descarbonización</title>
-  <!-- Tipografía moderna -->
+  <title>Control de Escaneo Tangible ArUco - Descarbonización</title>
+  <!-- Fuente tipográfica moderna -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
-  
-  <!-- PeerJS -->
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <!-- Librería PeerJS para conexión directa PC <-> Móvil -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  
-  <!-- Protobject Framework Oficial del curso InfoVis PUC -->
-  <script src="https://app.protobject.com/framework/p.js"></script>
-  
-  <!-- Librería ArUco con soporte Multi-Diccionario (Original ArUco, 4x4, 5x5) -->
-  <script src="https://cdn.jsdelivr.net/npm/js-aruco2@1.0.3/dist/aruco.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/js-aruco2@1.0.3/dist/cv.min.js"></script>
-
+  <!-- Librería rápida para lector de cámara QR / marcadores digitales -->
+  <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
     :root {
       --bg-dark: #070d18;
@@ -35,33 +28,30 @@
       font-family: 'Plus Jakarta Sans', sans-serif;
       background-color: var(--bg-dark);
       color: var(--text-main);
-      height: 100vh;
+      min-height: 100vh;
       display: flex;
       flex-direction: column;
-      padding: 10px;
-      overflow: hidden;
+      padding: 16px;
+      overflow-x: hidden;
     }
-
-    /* HEADER */
     header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-bottom: 8px;
+      text-align: center;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
       border-bottom: 1px solid var(--border-color);
-      flex-shrink: 0;
     }
     .badge-status {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.72rem;
+      font-size: 0.75rem;
       font-weight: 700;
       color: #38bdf8;
       background: rgba(6, 182, 212, 0.12);
       border: 1px solid rgba(6, 182, 212, 0.3);
-      padding: 3px 10px;
+      padding: 4px 10px;
       border-radius: 9999px;
+      margin-bottom: 8px;
     }
     .status-dot {
       width: 8px;
@@ -70,574 +60,357 @@
       background: #eab308;
     }
     .status-dot.connected { background: var(--accent-green); }
+    h1 { font-size: 1.25rem; font-weight: 800; }
+    p.sub { font-size: 0.82rem; color: var(--text-muted); margin-top: 4px; }
 
-    /* 1. PARTE SUPERIOR: Selector de Zona y Ranuras de Países */
-    .top-controls {
+    /* Slots de países */
+    .slots-container {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      margin-top: 8px;
-      flex-shrink: 0;
+      gap: 14px;
+      margin-bottom: 20px;
     }
-
-    /* Botones de Zona (Norte, Centro, Sur) */
-    .zone-selector-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 6px;
-    }
-    .btn-zone {
-      background: #1e293b;
-      border: 1px solid var(--border-color);
-      color: var(--text-muted);
-      font-family: inherit;
-      font-size: 0.75rem;
-      font-weight: 700;
-      padding: 7px 4px;
-      border-radius: 8px;
-      cursor: pointer;
-      text-align: center;
-      transition: all 0.2s ease;
-    }
-    .btn-zone.active-zone {
-      background: #0284c7;
-      border-color: #38bdf8;
-      color: #ffffff;
-      box-shadow: 0 0 10px rgba(2, 132, 199, 0.4);
-    }
-
-    /* Ranuras de los 2 Países */
-    .turbines-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-    .t-slot {
+    .country-slot {
       background: var(--bg-card);
       border: 1.5px dashed var(--border-color);
-      border-radius: 10px;
-      padding: 8px 10px;
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      transition: all 0.25s ease;
+    }
+    .country-slot.active-slot {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 15px rgba(6, 182, 212, 0.2);
+    }
+    .country-slot.filled {
+      border-style: solid;
+      border-color: var(--accent-green);
+      background: rgba(16, 185, 129, 0.08);
+    }
+    .slot-info {
       display: flex;
       flex-direction: column;
       gap: 2px;
-      transition: all 0.2s ease;
     }
-    .t-slot.filled-slot-1 {
-      border-style: solid;
-      border-color: var(--accent-green);
-      background: rgba(16, 185, 129, 0.12);
-    }
-    .t-slot.filled-slot-2 {
-      border-style: solid;
-      border-color: var(--accent-cyan);
-      background: rgba(6, 182, 212, 0.12);
-    }
-    .t-tag-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .t-num { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; }
-    .t-id-badge {
-      font-size: 0.65rem;
+    .slot-label {
+      font-size: 0.72rem;
       font-weight: 800;
-      padding: 1px 5px;
-      border-radius: 4px;
-      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
     }
-    .t-country-name {
-      font-size: 0.9rem;
+    .slot-value {
+      font-size: 1.1rem;
       font-weight: 800;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      color: var(--text-main);
     }
-    .t-zone-label { font-size: 0.68rem; color: var(--text-muted); }
-
-    /* Barra de Acción / Confirmar País */
-    .confirm-bar {
-      display: flex;
-      gap: 8px;
-      margin-top: 4px;
-      flex-shrink: 0;
+    .slot-zone {
+      font-size: 0.75rem;
+      color: var(--accent-cyan);
     }
-    #btn-confirm-country {
-      flex: 1;
+    .btn-scan {
       background: linear-gradient(135deg, #0284c7, #0369a1);
       color: white;
       border: none;
-      padding: 10px;
-      border-radius: 8px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-weight: 700;
       font-size: 0.85rem;
-      font-weight: 800;
-      font-family: inherit;
       cursor: pointer;
-      display: none;
+      display: flex;
       align-items: center;
-      justify-content: center;
       gap: 6px;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);
+      flex-shrink: 0;
     }
+    .btn-scan.btn-p2 {
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3);
+    }
+
+    /* Botón Iniciar Carrera en el Celular */
     #btn-start-race {
-      flex: 1;
+      margin-top: auto;
       background: linear-gradient(135deg, #10b981, #059669);
       color: white;
       border: none;
-      padding: 10px;
-      border-radius: 8px;
-      font-size: 0.85rem;
+      padding: 18px;
+      border-radius: 14px;
       font-weight: 800;
-      font-family: inherit;
+      font-size: 1.1rem;
       cursor: pointer;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35);
       display: none;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
-    }
-
-    /* 2. PARTE INFERIOR: La Cámara ocupa TODO el resto de la pantalla */
-    .cam-container {
-      position: relative;
-      flex: 1;
       width: 100%;
-      margin-top: 8px;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 2px solid rgba(6, 182, 212, 0.4);
-      background: #000;
-    }
-    video#cam-feed {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-    canvas#cam-overlay {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-    }
-    canvas#cam-proc { display: none; }
-
-    /* Bloqueo si Arduinos no están listos */
-    #blocker-arduinos {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(7, 13, 24, 0.88);
-      backdrop-filter: blur(4px);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      z-index: 50;
       text-align: center;
-      padding: 20px;
+      transition: all 0.2s ease;
+      letter-spacing: 0.3px;
     }
-    #blocker-arduinos h3 { font-size: 1rem; color: #38bdf8; margin-bottom: 6px; }
-    #blocker-arduinos p { font-size: 0.8rem; color: #94a3b8; }
+    #btn-start-race:active {
+      transform: scale(0.98);
+    }
 
-    /* Toast */
-    .toast {
+    /* Pantalla modal de la cámara */
+    #scanner-overlay {
       position: fixed;
-      bottom: 16px;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.95);
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      padding: 16px;
+    }
+    .scanner-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .scanner-header h2 { font-size: 1.1rem; font-weight: 700; }
+    .btn-close-scanner {
+      background: rgba(255, 255, 255, 0.1);
+      border: none;
+      color: white;
+      font-size: 1.5rem;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+    #reader {
+      width: 100%;
+      flex: 1;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid var(--accent-cyan);
+    }
+    .scanner-tip {
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 14px;
+    }
+
+    .scan-toast {
+      position: fixed;
+      bottom: 24px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.95);
-      border: 1px solid var(--accent-green);
+      background: #10b981;
       color: white;
-      padding: 6px 14px;
-      border-radius: 20px;
-      font-size: 0.72rem;
+      padding: 10px 20px;
+      border-radius: 9999px;
       font-weight: 700;
+      font-size: 0.9rem;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
       display: none;
-      z-index: 1000;
+      z-index: 200;
     }
   </style>
 </head>
 <body>
-
   <header>
     <div class="badge-status">
-      <div class="status-dot" id="peer-status-dot"></div>
-      <span id="peer-status-text">Conectando...</span>
+      <span id="conn-dot" class="status-dot"></span>
+      <span id="conn-text">Conectando con PC...</span>
     </div>
-    <span style="font-size: 0.75rem; font-weight: 700; color: #94a3b8;">Mapa Interactivo Cenital</span>
+    <h1>Escanear Países (Tarjetas ArUco)</h1>
+    <p class="sub">Apunta la cámara a las tarjetas de América para seleccionarlos</p>
   </header>
 
-  <!-- 1. PARTE SUPERIOR: Selector de Zona & Ranuras de Países -->
-  <div class="top-controls">
-    <!-- Selector de Zona Geográfica -->
-    <div class="zone-selector-row">
-      <button class="btn-zone" id="btn-zone-north" onclick="cambiarZona('NORTH')">Norteamérica</button>
-      <button class="btn-zone" id="btn-zone-central" onclick="cambiarZona('CENTRAL')">Centroamérica</button>
-      <button class="btn-zone active-zone" id="btn-zone-south" onclick="cambiarZona('SOUTH')">Sudamérica</button>
-    </div>
-
-    <!-- Ranuras de las 2 Turbinas -->
-    <div class="turbines-grid">
-      <div class="t-slot" id="slot-t1">
-        <div class="t-tag-row">
-          <span class="t-num" style="color: var(--accent-green);">Turbina 1</span>
-          <span class="t-id-badge">ArUco #0</span>
-        </div>
-        <div class="t-country-name" id="name-t1">Esperando ficha...</div>
-        <div class="t-zone-label" id="zone-t1">Apoya la tarjeta en un país</div>
+  <div class="slots-container">
+    <!-- Slot País 1 -->
+    <div id="slot-1" class="country-slot">
+      <div class="slot-info">
+        <span class="slot-label">País 1</span>
+        <span id="slot-1-name" class="slot-value">Sin seleccionar</span>
+        <span id="slot-1-zone" class="slot-zone">Toca el botón para escanear</span>
       </div>
-
-      <div class="t-slot" id="slot-t2">
-        <div class="t-tag-row">
-          <span class="t-num" style="color: var(--accent-cyan);">Turbina 2</span>
-          <span class="t-id-badge">ArUco #1</span>
-        </div>
-        <div class="t-country-name" id="name-t2">Esperando ficha...</div>
-        <div class="t-zone-label" id="zone-t2">Apoya la tarjeta en un país</div>
-      </div>
-    </div>
-
-    <!-- Botones de Acción -->
-    <div class="confirm-bar">
-      <button id="btn-confirm-country">
-        <span>✓</span> Confirmar País Detectado
+      <button id="btn-scan-1" class="btn-scan">
+        <span>📷</span> Escanear
       </button>
-      <button id="btn-start-race">
-        <span>▶</span> Iniciar Carrera en Turbinas
+    </div>
+
+    <!-- Slot País 2 -->
+    <div id="slot-2" class="country-slot">
+      <div class="slot-info">
+        <span class="slot-label">País 2</span>
+        <span id="slot-2-name" class="slot-value">Sin seleccionar</span>
+        <span id="slot-2-zone" class="slot-zone">Toca el botón para escanear</span>
+      </div>
+      <button id="btn-scan-2" class="btn-scan btn-p2">
+        <span>📷</span> Escanear
       </button>
     </div>
   </div>
 
-  <!-- 2. PARTE INFERIOR: Cámara Cenital que rellena todo el resto -->
-  <div class="cam-container">
-    <video id="cam-feed" playsinline autoplay muted></video>
-    <canvas id="cam-overlay"></canvas>
-    <canvas id="cam-proc"></canvas>
+  <!-- Botón visible en el celular para iniciar la carrera -->
+  <button id="btn-start-race">
+    ▶ Iniciar Carrera Comparativa
+  </button>
 
-    <!-- Bloqueo hasta que los 2 Arduinos estén conectados en el PC -->
-    <div id="blocker-arduinos" onclick="desbloquearManual()" style="cursor: pointer;">
-      <div style="font-size: 2rem; margin-bottom: 8px;">🔌</div>
-      <h3 id="blocker-title">Conectando Arduinos en PC...</h3>
-      <p id="blocker-desc">Conecta Arduino 1 y 2 en la pantalla para escanear.<br><small style="color: #64748b; margin-top: 6px; display: block;">(O toca aquí para desbloquear manualmente)</small></p>
+  <div id="scan-toast" class="scan-toast">✓ ¡País Detectado!</div>
+
+  <!-- Visor de Cámara Fullscreen -->
+  <div id="scanner-overlay">
+    <div class="scanner-header">
+      <h2 id="scanner-target-title">Escaneando País 1...</h2>
+      <button id="btn-close-camera" class="btn-close-scanner">&times;</button>
     </div>
+    <div id="reader"></div>
+    <p class="scanner-tip">
+      Apunta a la tarjeta ArUco del país en <strong>Norteamérica</strong>, <strong>Centroamérica</strong> o <strong>Sudamérica</strong>.
+    </p>
   </div>
-
-  <div class="toast" id="toast-msg"></div>
 
   <script>
     const urlParams = new URLSearchParams(window.location.search);
-    const hostPeerId = urlParams.get('id') || urlParams.get('room');
+    const targetRoomId = urlParams.get('room');
 
-    const statusDot = document.getElementById('peer-status-dot');
-    const statusText = document.getElementById('peer-status-text');
-    const blocker = document.getElementById('blocker-arduinos');
-
-    const btnConfirm = document.getElementById('btn-confirm-country');
-    const btnStartRace = document.getElementById('btn-start-race');
-
-    const video = document.getElementById('cam-feed');
-    const overlay = document.getElementById('cam-overlay');
-    const proc = document.getElementById('cam-proc');
-    const overlayCtx = overlay.getContext('2d');
-    const procCtx = proc.getContext('2d', { willReadFrequently: true });
-
-    const slotT1 = document.getElementById('slot-t1');
-    const nameT1 = document.getElementById('name-t1');
-    const zoneT1 = document.getElementById('zone-t1');
-
-    const slotT2 = document.getElementById('slot-t2');
-    const nameT2 = document.getElementById('name-t2');
-    const zoneT2 = document.getElementById('zone-t2');
-
-    let zonaActiva = "SOUTH"; // Por defecto Sudamérica (la que imprimiste)
     let peer = null;
     let conn = null;
-    let arduinosListos = false;
-    let detector = null;
+    let currentScanningTarget = 1;
+    let html5QrCode = null;
+    let pais1Seleccionado = null;
+    let pais2Seleccionado = null;
 
-    let tarjetaEnfocada = null; // { id: 0 o 1, country: { key, name, zone } }
-    let pais1Confirmado = null;
-    let pais2Confirmado = null;
-    let pausaEscaneo = false;
+    // Normalizador amigable de países en español
+    const PAISES_MAP = {
+      'argentina': { name: 'Argentina', zone: 'Sudamérica', flag: 'ar' },
+      'bolivia': { name: 'Bolivia', zone: 'Sudamérica', flag: 'bo' },
+      'brazil': { name: 'Brasil', zone: 'Sudamérica', flag: 'br' },
+      'brasil': { name: 'Brasil', zone: 'Sudamérica', flag: 'br' },
+      'canada': { name: 'Canadá', zone: 'Norteamérica', flag: 'ca' },
+      'chile': { name: 'Chile', zone: 'Sudamérica', flag: 'cl' },
+      'colombia': { name: 'Colombia', zone: 'Sudamérica', flag: 'co' },
+      'costa rica': { name: 'Costa Rica', zone: 'Centroamérica & Caribe', flag: 'cr' },
+      'cuba': { name: 'Cuba', zone: 'Centroamérica & Caribe', flag: 'cu' },
+      'ecuador': { name: 'Ecuador', zone: 'Sudamérica', flag: 'ec' },
+      'guatemala': { name: 'Guatemala', zone: 'Centroamérica & Caribe', flag: 'gt' },
+      'honduras': { name: 'Honduras', zone: 'Centroamérica & Caribe', flag: 'hn' },
+      'mexico': { name: 'México', zone: 'Norteamérica', flag: 'mx' },
+      'nicaragua': { name: 'Nicaragua', zone: 'Centroamérica & Caribe', flag: 'ni' },
+      'panama': { name: 'Panamá', zone: 'Centroamérica & Caribe', flag: 'pa' },
+      'paraguay': { name: 'Paraguay', zone: 'Sudamérica', flag: 'py' },
+      'peru': { name: 'Perú', zone: 'Sudamérica', flag: 'pe' },
+      'united states': { name: 'Estados Unidos', zone: 'Norteamérica', flag: 'us' },
+      'estados unidos': { name: 'Estados Unidos', zone: 'Norteamérica', flag: 'us' },
+      'uruguay': { name: 'Uruguay', zone: 'Sudamérica', flag: 'uy' },
+      'venezuela': { name: 'Venezuela', zone: 'Sudamérica', flag: 've' }
+    };
 
-    try {
-      detector = new AR.Detector();
-    } catch(e) {
-      console.warn("Fallo inicializando AR.Detector:", e);
-    }
-
-    function cambiarZona(zona) {
-      zonaActiva = zona;
-      document.querySelectorAll('.btn-zone').forEach(b => b.classList.remove('active-zone'));
-      if (zona === 'NORTH') document.getElementById('btn-zone-north').classList.add('active-zone');
-      else if (zona === 'CENTRAL') document.getElementById('btn-zone-central').classList.add('active-zone');
-      else document.getElementById('btn-zone-south').classList.add('active-zone');
-      mostrarToast(`🗺️ Vista de Mapa: ${zona}`);
-    }
-
-    function desbloquearManual() {
-      arduinosListos = true;
-      blocker.style.display = 'none';
-      mostrarToast("✓ Escáner activado");
-    }
-
-    // 1. Conexión PeerJS con el computador
-    if (hostPeerId) {
-      statusText.textContent = "Conectando al PC...";
-      peer = new Peer({
-        config: {
-          iceServers: [
-            { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:stun1.l.google.com:19302' }
-          ]
-        }
-      });
-
-      peer.on('open', (myId) => {
-        conn = peer.connect(hostPeerId, { reliable: true });
-
+    // Inicializar conexión PeerJS con el computador
+    if (targetRoomId) {
+      peer = new Peer();
+      peer.on('open', (id) => {
+        conn = peer.connect(targetRoomId);
         conn.on('open', () => {
-          statusDot.classList.add('connected');
-          statusText.textContent = "Enlazado al PC";
+          document.getElementById('conn-dot').classList.add('connected');
+          document.getElementById('conn-text').textContent = 'Conectado a Pantalla PC';
+          if (navigator.vibrate) navigator.vibrate(100);
         });
-
-        conn.on('data', (data) => {
-          if (data && data.type === 'ARDUINOS_READY') {
-            arduinosListos = true;
-            blocker.style.display = 'none';
-            mostrarToast("✓ 2 Arduinos Conectados. Listo para escanear");
-          }
-        });
-
-        conn.on('close', () => {
-          statusDot.classList.remove('connected');
-          statusText.textContent = "Desconectado";
+        conn.on('error', (err) => {
+          document.getElementById('conn-text').textContent = 'Error de conexión';
         });
       });
     } else {
-      // Modo autónomo para pruebas
-      arduinosListos = true;
-      blocker.style.display = 'none';
-      statusText.textContent = "Modo Local";
+      document.getElementById('conn-text').textContent = 'Modo Local (Sin ID de sala)';
     }
 
-    // Iniciar cámara con alta definición para enfocar bien el ArUco
-    async function iniciarCamara() {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: "environment" },
-            width: { ideal: 1280, min: 640 },
-            height: { ideal: 720, min: 480 }
-          },
-          audio: false
-        });
-        video.srcObject = stream;
-        video.onloadedmetadata = () => {
-          video.play();
-          ajustarCanvas();
-          requestAnimationFrame(procesarFrame);
-        };
-      } catch (err) {
-        alert("Error de cámara: " + err.message);
+    // Botones de Escanear
+    document.getElementById('btn-scan-1').addEventListener('click', () => abrirCamara(1));
+    document.getElementById('btn-scan-2').addEventListener('click', () => abrirCamara(2));
+    document.getElementById('btn-close-camera').addEventListener('click', cerrarCamara);
+
+    function abrirCamara(target) {
+      currentScanningTarget = target;
+      document.getElementById('scanner-target-title').textContent = `Escaneando País ${target}...`;
+      document.getElementById('scanner-overlay').style.display = 'flex';
+
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode("reader");
       }
+
+      html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 15, qrbox: { width: 220, height: 220 } },
+        onScanSuccess
+      ).catch(err => {
+        alert("No se pudo acceder a la cámara: " + err);
+        cerrarCamara();
+      });
     }
 
-    function ajustarCanvas() {
-      const w = video.videoWidth || 1280;
-      const h = video.videoHeight || 720;
-      overlay.width = w;
-      overlay.height = h;
-      proc.width = w;
-      proc.height = h;
-    }
-
-    // Resolución precisa según la lámina
-    function resolverPaisEnLamina(relX, relY, zona) {
-      if (zona === "NORTH") {
-        if (relY < 0.40) return { key: 'Canada', name: 'Canadá', zone: 'Norteamérica' };
-        if (relY < 0.72) return { key: 'United States', name: 'Estados Unidos', zone: 'Norteamérica' };
-        return { key: 'Mexico', name: 'México', zone: 'Norteamérica' };
-      } else if (zona === "CENTRAL") {
-        if (relX < 0.28) return { key: 'Guatemala', name: 'Guatemala', zone: 'Centroamérica & Caribe' };
-        if (relX < 0.45) {
-          return relY < 0.48 ? { key: 'Honduras', name: 'Honduras', zone: 'Centroamérica & Caribe' } : { key: 'Nicaragua', name: 'Nicaragua', zone: 'Centroamérica & Caribe' };
-        }
-        if (relX < 0.65) return { key: 'Costa Rica', name: 'Costa Rica', zone: 'Centroamérica & Caribe' };
-        if (relX < 0.82) return { key: 'Panama', name: 'Panamá', zone: 'Centroamérica & Caribe' };
-        return { key: 'Dominican Republic', name: 'Rep. Dominicana', zone: 'Centroamérica & Caribe' };
+    function cerrarCamara() {
+      if (html5QrCode) {
+        html5QrCode.stop().then(() => {
+          document.getElementById('scanner-overlay').style.display = 'none';
+        }).catch(() => {
+          document.getElementById('scanner-overlay').style.display = 'none';
+        });
       } else {
-        // SUDAMÉRICA (La que tienes impresa en la foto)
-        if (relY < 0.28) {
-          return relX < 0.48 ? { key: 'Colombia', name: 'Colombia', zone: 'Sudamérica' } : { key: 'Venezuela', name: 'Venezuela', zone: 'Sudamérica' };
-        }
-        if (relY < 0.52) {
-          if (relX < 0.32) return { key: 'Ecuador', name: 'Ecuador', zone: 'Sudamérica' };
-          if (relX < 0.50) return { key: 'Peru', name: 'Perú', zone: 'Sudamérica' };
-          return { key: 'Brazil', name: 'Brasil', zone: 'Sudamérica' };
-        }
-        if (relY < 0.72) {
-          if (relX < 0.42) return { key: 'Bolivia', name: 'Bolivia', zone: 'Sudamérica' };
-          if (relX < 0.62) return { key: 'Paraguay', name: 'Paraguay', zone: 'Sudamérica' };
-          return { key: 'Brazil', name: 'Brasil', zone: 'Sudamérica' };
-        }
-        // Cono Sur
-        if (relX < 0.38) return { key: 'Chile', name: 'Chile', zone: 'Sudamérica' };
-        if (relX > 0.62) return { key: 'Uruguay', name: 'Uruguay', zone: 'Sudamérica' };
-        return { key: 'Argentina', name: 'Argentina', zone: 'Sudamérica' };
+        document.getElementById('scanner-overlay').style.display = 'none';
       }
     }
 
-    // Bucle de Procesamiento
-    function procesarFrame() {
-      if (video.readyState === video.HAVE_ENOUGH_DATA && detector && !pausaEscaneo) {
-        const pw = proc.width;
-        const ph = proc.height;
-        const ow = overlay.width;
-        const oh = overlay.height;
+    function onScanSuccess(decodedText) {
+      const limpio = decodedText.trim().toLowerCase();
+      let match = null;
+      for (const [key, val] of Object.entries(PAISES_MAP)) {
+        if (limpio.includes(key)) {
+          match = { key: key, ...val };
+          break;
+        }
+      }
 
-        procCtx.drawImage(video, 0, 0, pw, ph);
-        const imgData = procCtx.getImageData(0, 0, pw, ph);
+      if (match) {
+        if (navigator.vibrate) navigator.vibrate([80, 50, 80]);
+        cerrarCamara();
+        mostrarToast(`✓ Detectado: ${match.name}`);
 
-        let markers = [];
-        try {
-          markers = detector.detect(imgData);
-        } catch(e) {}
-
-        overlayCtx.clearRect(0, 0, ow, oh);
-        dibujarGuiasZona(ow, oh, zonaActiva);
-
-        const scaleX = ow / pw;
-        const scaleY = oh / ph;
-
-        let marcadorValidoVisto = null;
-
-        markers.forEach(marker => {
-          // Acepta ID 0 o ID 1
-          if (marker.id !== 0 && marker.id !== 1) return;
-
-          let cx = 0, cy = 0;
-          for (let i = 0; i < 4; i++) {
-            cx += marker.corners[i].x;
-            cy += marker.corners[i].y;
-          }
-          cx = (cx / 4) * scaleX;
-          cy = (cy / 4) * scaleY;
-
-          const relX = cx / ow;
-          const relY = cy / oh;
-          const pais = resolverPaisEnLamina(relX, relY, zonaActiva);
-
-          marcadorValidoVisto = { id: marker.id, country: pais, x: cx, y: cy };
-
-          // Dibujar borde verde o cian
-          const color = (marker.id === 0) ? "#10b981" : "#06b6d4";
-          overlayCtx.beginPath();
-          overlayCtx.moveTo(marker.corners[0].x * scaleX, marker.corners[0].y * scaleY);
-          for (let i = 1; i < 4; i++) {
-            overlayCtx.lineTo(marker.corners[i].x * scaleX, marker.corners[i].y * scaleY);
-          }
-          overlayCtx.closePath();
-          overlayCtx.lineWidth = 4;
-          overlayCtx.strokeStyle = color;
-          overlayCtx.stroke();
-
-          // Centro
-          overlayCtx.beginPath();
-          overlayCtx.arc(cx, cy, 6, 0, Math.PI * 2);
-          overlayCtx.fillStyle = color;
-          overlayCtx.fill();
-
-          // Nombre de país flotante
-          overlayCtx.font = "bold 14px 'Plus Jakarta Sans', sans-serif";
-          overlayCtx.fillStyle = color;
-          overlayCtx.fillText(`${pais.name} (ArUco #${marker.id})`, cx + 10, cy - 8);
-        });
-
-        if (marcadorValidoVisto) {
-          tarjetaEnfocada = marcadorValidoVisto;
-          btnConfirm.style.display = "flex";
-          btnConfirm.innerHTML = `<span>✓</span> Confirmar ${marcadorValidoVisto.country.name} (Turbina ${marcadorValidoVisto.id === 0 ? 1 : 2})`;
+        if (currentScanningTarget === 1) {
+          pais1Seleccionado = match;
+          document.getElementById('slot-1-name').textContent = match.name;
+          document.getElementById('slot-1-zone').textContent = match.zone;
+          document.getElementById('slot-1').classList.add('filled');
+          enviarAlPC({ type: 'SELECT_COUNTRY_1', country: match });
         } else {
-          tarjetaEnfocada = null;
-          btnConfirm.style.display = "none";
+          pais2Seleccionado = match;
+          document.getElementById('slot-2-name').textContent = match.name;
+          document.getElementById('slot-2-zone').textContent = match.zone;
+          document.getElementById('slot-2').classList.add('filled');
+          enviarAlPC({ type: 'SELECT_COUNTRY_2', country: match });
+        }
+
+        // Si ambos están seleccionados, revelar el botón de Iniciar Carrera en el celular
+        if (pais1Seleccionado && pais2Seleccionado) {
+          document.getElementById('btn-start-race').style.display = 'block';
         }
       }
-      requestAnimationFrame(procesarFrame);
     }
 
-    // Botón Confirmar País
-    btnConfirm.addEventListener('click', () => {
-      if (!tarjetaEnfocada) return;
-
-      const id = tarjetaEnfocada.id;
-      const pais = tarjetaEnfocada.country;
-
-      if (id === 0) {
-        pais1Confirmado = pais;
-        slotT1.classList.add('filled-slot-1');
-        nameT1.textContent = pais.name;
-        zoneT1.textContent = `📍 ${pais.zone}`;
-        enviarAlPC({ type: 'SELECT_COUNTRY_1', country: pais });
-      } else {
-        pais2Confirmado = pais;
-        slotT2.classList.add('filled-slot-2');
-        nameT2.textContent = pais.name;
-        zoneT2.textContent = `📍 ${pais.zone}`;
-        enviarAlPC({ type: 'SELECT_COUNTRY_2', country: pais });
-      }
-
-      if (navigator.vibrate) navigator.vibrate([70, 40, 70]);
-      mostrarToast(`✓ ${pais.name} asignado a Turbina ${id === 0 ? 1 : 2}`);
-
-      if (pais1Confirmado && pais2Confirmado) {
-        btnStartRace.style.display = "flex";
-      }
-
-      // Pausar 2 segundos antes de volver a escanear otra tarjeta
-      pausaEscaneo = true;
-      btnConfirm.style.display = "none";
-      setTimeout(() => {
-        pausaEscaneo = false;
-        mostrarToast("Listo para escanear siguiente tarjeta");
-      }, 2000);
-    });
-
-    // Botón Iniciar Carrera
-    btnStartRace.addEventListener('click', () => {
-      enviarAlPC({ type: 'START_RACE' });
-      if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
-      mostrarToast("🚀 ¡Carrera iniciada en ambas turbinas!");
-    });
-
-    function dibujarGuiasZona(w, h, zona) {
-      overlayCtx.save();
-      overlayCtx.strokeStyle = "rgba(255, 255, 255, 0.15)";
-      overlayCtx.lineWidth = 1;
-      overlayCtx.font = "11px 'Plus Jakarta Sans', sans-serif";
-      overlayCtx.fillStyle = "rgba(255, 255, 255, 0.35)";
-      overlayCtx.fillText(`ZONA ACTIVA: ${zona}`, 12, 22);
-      overlayCtx.restore();
-    }
-
-    function enviarAlPC(msg) {
+    function enviarAlPC(payload) {
       if (conn && conn.open) {
-        conn.send(msg);
+        conn.send(payload);
       }
     }
 
-    function mostrarToast(txt) {
-      const toast = document.getElementById('toast-msg');
-      toast.textContent = txt;
+    // Botón Iniciar Carrera en el Celular
+    document.getElementById('btn-start-race').addEventListener('click', () => {
+      enviarAlPC({ type: 'START_RACE' });
+      if (navigator.vibrate) navigator.vibrate([100, 80, 100]);
+      mostrarToast('🚀 ¡Carrera iniciada!');
+    });
+
+    function mostrarToast(msg) {
+      const toast = document.getElementById('scan-toast');
+      toast.textContent = msg;
       toast.style.display = 'block';
       setTimeout(() => { toast.style.display = 'none'; }, 2500);
     }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      iniciarCamara();
-    });
   </script>
 </body>
 </html>
